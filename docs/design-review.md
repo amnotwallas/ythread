@@ -1,5 +1,7 @@
 # Design review
 
+**Chosen direction: Strand.** Block stays here for the record. The home-screen widgets no longer carry the green line: at that size it was decoration, not information.
+
 Two directions, both running on Android and iOS with the same sample data and copy, so they can be compared on form alone. Sample data only: nothing is saved, and the widgets shown are in-app previews.
 
 ## What the research showed
@@ -29,7 +31,7 @@ Type is Atkinson Hyperlegible Next, made for the Braille Institute to keep simil
 Dark: [1](design/strand-android-dark-1.jpg), [2](design/strand-android-dark-2.jpg). iOS light: [1](design/strand-ios-light-1.jpg), [2](design/strand-ios-light-2.jpg). iOS dark: [1](design/strand-ios-dark-1.jpg), [2](design/strand-ios-dark-2.jpg).
 
 **Strengths:** the most original of the two and the closest to the name. Shows where you are within a task at a glance.
-**Risks:** the line needs care in right-to-left layouts and very long lists. Native widgets can only carry a simplified version of it.
+**Risks:** the line needs care in right-to-left layouts and very long lists. Native widgets are too small for it, so they show only the step and its action.
 
 ## Direction B: Block
 
@@ -48,6 +50,23 @@ Dark: [1](design/block-android-dark-1.jpg), [2](design/block-android-dark-2.jpg)
 ## Recommendation
 
 Strand, with one thing borrowed from Block: the step placed near the top in Focus, so the keyboard never covers it.
+
+## Logo options
+
+![Eight logo options](design/logo/overview.png)
+
+| | Idea |
+| --- | --- |
+| 1 Detour | A path leaves the thread and comes back to it. |
+| 2 Loop | The thread, a pause, the same thread. |
+| 3 Ball | Everything on your mind, with one end to pull. |
+| 4 Resume | A play symbol drawn with one thread. |
+| 5 Snail | Your thread, your pace. Its feelers form a small y. |
+| 6 Line | T, h and d hang from one thread. |
+| 7 The e | One letter is the thread itself. |
+| 8 Long tail | The y becomes the thread under the whole name. |
+
+These are drafts in `design/logo`, in colour and in black. Names use outlines of Atkinson Hyperlegible Next. The process follows the published steps of [logo-design-skill](https://github.com/kaankiziltug/logo-design-skill). No trademark search has been done.
 
 ## References
 
@@ -79,5 +98,5 @@ Reviewed without a direct match: [Best Designs on X](https://bestdesignsonx.com/
 
 ## Not decided yet
 
-- App launcher icon. The y mark is drawn, but its final form depends on the direction.
+- Logo and launcher icon. Eight options are below.
 - Spanish. The copy here is English only.

@@ -17,13 +17,16 @@ class StrandWidgetPreview extends StatelessWidget {
       wallpaper: dark ? const Color(0xFF26313A) : const Color(0xFF8FA3AE),
       tile: dark ? const Color(0xFF35424C) : const Color(0xFFA9BAC3),
       caption: dark ? const Color(0xFFC6D0D6) : const Color(0xFF10181C),
-      wide: _Threaded(
+      wide: _Surface(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _Task(s.taskTitle),
-            const SizedBox(height: 2),
-            Expanded(child: _Step(s.nextStep, 21, 2)),
+            _Task(
+              s.taskTitle,
+              'Step ${s.currentIndex + 1} of ${s.steps.length}',
+            ),
+            const SizedBox(height: 4),
+            Expanded(child: _Step(s.nextStep, 23, 2)),
             const Row(
               children: [
                 Expanded(child: _Resume()),
@@ -34,22 +37,20 @@ class StrandWidgetPreview extends StatelessWidget {
           ],
         ),
       ),
-      small: _Threaded(
-        narrow: true,
+      small: _Surface(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: _Step(s.nextStep, 17.5, 4)),
+            Expanded(child: _Step(s.nextStep, 18.5, 3)),
             const _Resume(),
           ],
         ),
       ),
-      hidden: const _Threaded(
-        narrow: true,
+      hidden: const _Surface(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: _Step('Your next step is ready', 17.5, 4)),
+            Expanded(child: _Step('Your next step is ready', 18.5, 3)),
             _Resume(),
           ],
         ),
@@ -58,51 +59,43 @@ class StrandWidgetPreview extends StatelessWidget {
   }
 }
 
-class _Threaded extends StatelessWidget {
-  const _Threaded({required this.child, this.narrow = false});
+/// Type and one action only. The thread needs a whole screen to mean
+/// something; at this size it was just a stripe.
+class _Surface extends StatelessWidget {
+  const _Surface({required this.child});
   final Widget child;
-  final bool narrow;
 
   @override
-  Widget build(BuildContext context) {
-    final c = StrandColors.of(context);
-    final x = narrow ? 18.0 : 24.0;
-    return ColoredBox(
-      color: c.ground,
-      child: Stack(
-        children: [
-          Positioned(
-            left: x - 3.5,
-            top: 0,
-            bottom: 0,
-            width: 7,
-            child: ColoredBox(color: c.thread),
-          ),
-          Positioned.fill(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(narrow ? 34 : 46, 14, 14, 14),
-              child: child,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ColoredBox(
+    color: StrandColors.of(context).ground,
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: SizedBox.expand(child: child),
+    ),
+  );
 }
 
 class _Task extends StatelessWidget {
-  const _Task(this.text);
-  final String text;
+  const _Task(this.title, this.progress);
+  final String title, progress;
   @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: strandType(
-      14.5,
-      weight: 600,
-      height: 1.3,
-      color: StrandColors.of(context).thread,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final c = StrandColors.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: strandType(14.5, weight: 600, height: 1.3, color: c.quiet),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(progress, style: strandType(14.5, height: 1.3, color: c.quiet)),
+      ],
+    );
+  }
 }
 
 class _Step extends StatelessWidget {
