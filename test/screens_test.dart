@@ -2,6 +2,7 @@ import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ythread/app.dart';
@@ -752,6 +753,20 @@ void main() {
       missingStrings.removeWhere((m) => m.contains('Luis'));
       expect(missingStrings, isEmpty, reason: 'not in Spanish yet');
     });
+  });
+
+  testWidgets('plain text has our ink, not one of Material’s', (t) async {
+    for (final (brightness, c) in [
+      (Brightness.light, StrandColors.light),
+      (Brightness.dark, StrandColors.dark),
+    ]) {
+      await _open(t, '/today', brightness: brightness);
+      final step = t.renderObject<RenderParagraph>(
+        find.text('Find the old passport in the blue folder'),
+      );
+      expect(step.text.style!.color, c.ink);
+      await t.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('the last row of a list can be scrolled clear of the piece', (

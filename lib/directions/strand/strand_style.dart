@@ -90,6 +90,8 @@ class StrandTheme extends StatelessWidget {
     return Theme(
       data: base.copyWith(
         scaffoldBackgroundColor: c.ground,
+        // Material would tint plain text with a colour of its own.
+        textTheme: base.textTheme.apply(bodyColor: c.ink, displayColor: c.ink),
         splashFactory: isIOS(context) ? NoSplash.splashFactory : null,
         colorScheme:
             ColorScheme.fromSeed(
