@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ground">#F3F6F4</color>
+    <color name="thread">#1C6A4A</color>
+    <color name="shell">#9A5312</color>
+    <color name="icon_background">#1C6A4A</color>
+</resources>
