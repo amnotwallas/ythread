@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -28,6 +29,8 @@ class SnailPath extends StatefulWidget {
     required this.step,
     required this.more,
     required this.goesOn,
+    this.into = straight,
+    this.away = false,
   });
 
   /// Asleep in its shell while the task is paused.
@@ -45,16 +48,24 @@ class SnailPath extends StatefulWidget {
   /// Whether anything comes after the task.
   final bool goesOn;
 
+  /// Where the thread meets what comes after.
+  final ThreadJoint into;
+
+  static const ThreadJoint straight = (x: 0, slope: 0);
+
+  /// Still on its way here, so nothing shows yet.
+  final bool away;
+
   /// Below the snail, for the thread to come back to its side.
   static const _back = 90.0;
   static const _corner = 84.0;
   static const minHeight = _corner + _back;
 
   @override
-  State<SnailPath> createState() => _SnailPathState();
+  State<SnailPath> createState() => SnailPathState();
 }
 
-class _SnailPathState extends State<SnailPath> with TickerProviderStateMixin {
+class SnailPathState extends State<SnailPath> with TickerProviderStateMixin {
   late final _c = AnimationController.unbounded(vsync: this)
     ..addStatusListener((status) {
       if (status == AnimationStatus.completed) _gesture = null;
@@ -83,6 +94,21 @@ class _SnailPathState extends State<SnailPath> with TickerProviderStateMixin {
   );
 
   SnailMood get _rest => _still(widget.awake);
+
+  /// Where it is and how, to go on from there.
+  ({SnailPlace place, SnailMood mood}) get now => (place: _place, mood: _whole);
+
+  SnailMood get _whole {
+    final m = _mood;
+    return (
+      out: m.out,
+      low: m.low + _low,
+      horns: m.horns,
+      look: m.look + _lean,
+      swell: m.swell,
+      roll: m.roll + _roll,
+    );
+  }
 
   SnailMood get _mood => _gesture?.call(_c.value, _from) ?? _rest;
 
@@ -137,15 +163,16 @@ class _SnailPathState extends State<SnailPath> with TickerProviderStateMixin {
 
   void _touched(TapUpDetails tap) {
     // One answer at a time: tapping again does not hurry it.
-    if (_gesture != null || _walk.isAnimating || reduceMotion(context)) return;
-    final snail = _Route(context.size!, _place).snail;
+    if (widget.away || _gesture != null || _walk.isAnimating) return;
+    if (reduceMotion(context)) return;
+    final snail = SnailRoute(context.size!, _place).snail;
     if (!snail.inflate(6).contains(tap.localPosition)) return;
     widget.awake ? _play(_hide, 4.5, _rest) : _play(_peek, 3.8, _rest);
   }
 
   @override
-  void didUpdateWidget(SnailPath old) {
-    super.didUpdateWidget(old);
+  void didUpdateWidget(SnailPath oldWidget) {
+    super.didUpdateWidget(oldWidget);
     final place = _place, lean = _lean;
     final moves = _goal != _to;
     if (reduceMotion(context)) {
@@ -155,17 +182,17 @@ class _SnailPathState extends State<SnailPath> with TickerProviderStateMixin {
       _to = _goal;
       return;
     }
-    final onward = widget.progress > old.progress;
+    final onward = widget.progress > oldWidget.progress;
     if (moves) {
-      _strides = onward && old.awake;
+      _strides = onward && oldWidget.awake;
       _start = place;
       _leaned = lean;
       _to = _goal;
       _run(_walk, _strides ? 4.75 : 1.6);
     }
-    if (old.awake != widget.awake) {
+    if (oldWidget.awake != widget.awake) {
       // The buttons win: leave from wherever the last gesture had got to.
-      final now = _gesture?.call(_c.value, _from) ?? _still(old.awake);
+      final now = _gesture?.call(_c.value, _from) ?? _still(oldWidget.awake);
       if (widget.awake) {
         _play(_wake, 2.2, now);
       } else if (moves && _strides) {
@@ -178,7 +205,7 @@ class _SnailPathState extends State<SnailPath> with TickerProviderStateMixin {
         !moves &&
         _gesture == null &&
         widget.step != null &&
-        !identical(old.step, widget.step)) {
+        !identical(oldWidget.step, widget.step)) {
       _play(_nod, 1.35, _rest);
     }
   }
@@ -192,6 +219,7 @@ class _SnailPathState extends State<SnailPath> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.away) return const SizedBox.expand();
     final arrive = Arrive.of(context);
     return GestureDetector(
       // A small answer, not an action, so screen readers skip it.
@@ -201,7 +229,7 @@ class _SnailPathState extends State<SnailPath> with TickerProviderStateMixin {
       child: AnimatedBuilder(
         animation: Listenable.merge([_c, _walk, ?arrive?.clock]),
         builder: (context, _) {
-          final m = _mood;
+          final m = _whole;
           final t = arrive?.clock.value ?? Arrive.settled;
           // It looks out once it is there.
           final out = Arrive.looksOut(t);
@@ -212,13 +240,14 @@ class _SnailPathState extends State<SnailPath> with TickerProviderStateMixin {
               _place,
               (
                 out: m.out * out,
-                low: m.low + _low,
+                low: m.low,
                 horns: m.horns * out,
-                look: m.look + _lean,
+                look: m.look,
                 swell: m.swell,
-                roll: m.roll + _roll,
+                roll: m.roll,
               ),
               goesOn: widget.goesOn,
+              into: widget.into,
               since: t,
             ),
           );
@@ -229,13 +258,15 @@ class _SnailPathState extends State<SnailPath> with TickerProviderStateMixin {
 }
 
 /// Measures of the path for one size.
-class _Route {
-  _Route(Size size, SnailPlace place)
+class SnailRoute {
+  SnailRoute(this.size, SnailPlace place)
     : y = size.height - SnailPath._back,
       right = math.min(size.width, 620) - 390 {
     front = mix(_first, _last, place.front);
     shell = mix(_first, _last, place.shell);
   }
+
+  final Size size;
 
   /// The ground the snail walks on, and how much wider than 390 it is.
   final double y, right;
@@ -245,45 +276,15 @@ class _Route {
   static const _first = 128.0;
   double get _last => 300 + right;
 
-  Rect get snail => Rect.fromLTRB(
-    shell - 34,
-    y - Snail.height * SnailPathPainter.scale,
-    front + 60,
-    y + 6,
-  );
-}
-
-class SnailPathPainter extends CustomPainter {
-  SnailPathPainter(
-    this.c,
-    this.place,
-    this.mood, {
-    required this.goesOn,
-    this.since = Arrive.settled,
-  });
-
-  /// Seconds since someone came to Today.
-  final double since;
-  final StrandColors c;
-  final SnailPlace place;
-  final SnailMood mood;
-  final bool goesOn;
-
-  static const scale = .4;
-  static const _thread = 2.5;
-
-  /// Where the snail is drawn, for a painter of this [size].
-  Rect snail(Size size) => _Route(size, place).snail;
-
   /// Only the loop changes the thread ahead, and only while a step ends.
-  static (Size, double, LooseThread)? _last;
+  static (Size, double, ThreadJoint, LooseThread)? _drawn;
 
-  static LooseThread _ahead(Size size, _Route at, double loop) {
-    if (_last case (final s, final l, final thread)
-        when s == size && l == loop) {
+  LooseThread ahead(double loop, [ThreadJoint into = SnailPath.straight]) {
+    if (_drawn case (final s, final l, final i, final thread)
+        when s == size && l == loop && i == into) {
       return thread;
     }
-    final y = at.y, r = at.right, m = r / 2;
+    final r = right, m = r / 2;
     final thread = LooseThread([
       for (final x in const [84.0, 94.0, 106.0]) Offset(x, y),
       Offset(170 + r * .3, y - 1),
@@ -309,17 +310,25 @@ class SnailPathPainter extends CustomPainter {
       Offset(146 + r * .25, y + 54),
       Offset(100, y + 44),
       Offset(56, y + 48),
-      Offset(threadX + 1, y + 68),
-      for (final below in const [80.0, 90.0, 100.0]) Offset(threadX, y + below),
+      Offset(threadX + 1 + into.x * .5, y + 68),
+      for (final d in const [-10.0, 0.0, 10.0])
+        Offset(threadX + into.x + into.slope * d, y + SnailPath._back + d),
     ]);
-    _last = (size, loop, thread);
+    _drawn = (size, loop, into, thread);
     return thread;
   }
 
-  Path _trail(_Route at) {
-    final y = at.y, end = at.front + 20;
+  /// Leaves out the loose thread on the ground up to [x]. The trail took its
+  /// place there, and the two would show as a double line.
+  void passed(Canvas canvas, double x) => canvas.clipRect(
+    Rect.fromLTRB(0, y - 10, x, y + 4),
+    clipOp: ui.ClipOp.difference,
+  );
+
+  /// Down the side and around the corner, to where the ground is level.
+  late final List<Offset> down = () {
     const corner = SnailPath._corner;
-    final line = <Offset>[
+    return [
       for (var d = 0.0; d < y - corner; d += 8) Offset(threadX, d),
       for (var i = 0; i < 30; i++)
         () {
@@ -327,9 +336,50 @@ class SnailPathPainter extends CustomPainter {
           return Offset(threadX, y - corner) * (u * u * u) +
               Offset(threadX, y - corner / 3) * (3 * u * u * t) +
               Offset(threadX + 22, y) * (3 * u * t * t) +
-              Offset(threadX + 64, y) * (t * t * t);
+              Offset(level, y) * (t * t * t);
         }(),
-      for (var x = threadX + 64; x < end; x += 8) Offset(x, y),
+    ];
+  }();
+
+  static const level = threadX + 64;
+
+  Rect get snail => Rect.fromLTRB(
+    shell - 34,
+    y - Snail.height * SnailPathPainter.scale,
+    front + 60,
+    y + 6,
+  );
+}
+
+class SnailPathPainter extends CustomPainter {
+  SnailPathPainter(
+    this.c,
+    this.place,
+    this.mood, {
+    required this.goesOn,
+    this.into = SnailPath.straight,
+    this.since = Arrive.settled,
+  });
+
+  /// Seconds since someone came to Today.
+  final double since;
+  final StrandColors c;
+  final SnailPlace place;
+  final SnailMood mood;
+  final bool goesOn;
+  final ThreadJoint into;
+
+  static const scale = .4;
+  static const thread = 2.5;
+
+  /// Where the snail is drawn, for a painter of this [size].
+  Rect snail(Size size) => SnailRoute(size, place).snail;
+
+  Path _trail(SnailRoute at) {
+    final y = at.y, end = at.front + 20;
+    final line = <Offset>[
+      ...at.down,
+      for (var x = SnailRoute.level; x < end; x += 8) Offset(x, y),
       Offset(end, y),
     ];
     final shown = (line.length * Arrive.trail(since)).round();
@@ -338,26 +388,27 @@ class SnailPathPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final at = _Route(size, place);
+    final at = SnailRoute(size, place);
     if (goesOn) {
-      _ahead(
-        size,
-        at,
-        place.loop,
-      ).paint(canvas, c.loose, c.ground, shown: Arrive.ahead(since));
+      canvas.save();
+      at.passed(canvas, at.front);
+      at
+          .ahead(place.loop, into)
+          .paint(canvas, c.loose, c.ground, shown: Arrive.ahead(since));
+      canvas.restore();
     }
     canvas.drawPath(
       _trail(at),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = _thread
+        ..strokeWidth = thread
         ..color = c.thread,
     );
     // Its foot covers the end of the trail.
     if (Arrive.trail(since) < 1) return;
     canvas
       ..save()
-      ..translate(at.front, at.y + _thread / 2)
+      ..translate(at.front, at.y + thread / 2)
       // On its path the snail faces the way it goes.
       ..scale(-scale, scale)
       ..translate(-LiveSnail.shellX, -LiveSnail.ground);
@@ -377,6 +428,7 @@ class SnailPathPainter extends CustomPainter {
       o.place != place ||
       o.mood != mood ||
       o.goesOn != goesOn ||
+      o.into != into ||
       o.since != since;
 }
 

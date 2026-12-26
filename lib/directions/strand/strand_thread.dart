@@ -174,7 +174,7 @@ class _Hang {
   static const straight = (x: 0.0, slope: 0.0);
 
   /// Where the threads of two rows meet: halfway between them, on a slant.
-  static _Joint join(String? before, String? after) {
+  static ThreadJoint join(String? before, String? after) {
     final a = _rest(before), b = _rest(after);
     return (x: (a + b) / 2, slope: (b - a) / 32);
   }
@@ -185,15 +185,15 @@ class _Hang {
   List<Offset> guides(
     double top,
     double bottom, {
-    required _Joint enter,
-    required _Joint leave,
+    required ThreadJoint enter,
+    required ThreadJoint leave,
     double? through,
     double pull = 0,
     double? loopY,
     double open = 1,
   }) {
     Offset on(double dx, double y) => Offset(threadX + dx, y);
-    List<Offset> end(_Joint at, double y) => [
+    List<Offset> end(ThreadJoint at, double y) => [
       for (final d in const [-4.0, 0.0, 4.0]) on(at.x + at.slope * d, y + d),
     ];
     final out = end(enter, top);
@@ -245,7 +245,9 @@ class _Hang {
   }
 }
 
-typedef _Joint = ({double x, double slope});
+/// How far to the side the thread crosses from one row to the next, and on what
+/// slant.
+typedef ThreadJoint = ({double x, double slope});
 
 /// The end of thread a thought hangs from. The shapes take turns, so that two
 /// in a row never look alike. None has a loop: that is a task.
@@ -268,7 +270,7 @@ class LooseEnd {
   static const _tip = Offset(19, 0);
 
   /// Leaves the thread about where the row begins and goes its own way.
-  List<Offset> _guides(_Joint from) => [
+  List<Offset> _guides(ThreadJoint from) => [
     for (final d in const [-4.0, 0.0, 4.0])
       Offset(from.x + from.slope * d, d - 25),
     ..._shapes[_turn],
@@ -348,6 +350,9 @@ class OnThread extends StatelessWidget {
   /// so that the thread runs through all of them as one curve.
   final String? before, after;
   final bool onSheet;
+
+  /// Where the thread has to come from to run into a row with this [seed].
+  static ThreadJoint into(String? seed) => _Hang.join(null, seed);
 
   /// Seconds the thread takes to get here beyond the straight way down.
   final double lag;

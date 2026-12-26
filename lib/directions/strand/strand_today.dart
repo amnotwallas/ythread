@@ -15,17 +15,140 @@ import 'strand_row.dart';
 import 'strand_style.dart';
 import 'strand_task.dart';
 import 'strand_thread.dart';
+import 'strand_walk.dart';
 
 /// Answers one question: what do I do now? The dock below carries the action,
 /// and the rest of the day waits further down the thread.
 class StrandToday extends StatefulWidget {
-  const StrandToday({super.key});
+  const StrandToday({super.key, required this.here});
+
+  /// Whether this is the place someone is in.
+  final bool here;
 
   @override
   State<StrandToday> createState() => _StrandTodayState();
 }
 
-class _StrandTodayState extends State<StrandToday> {
+/// What a page says, above the snail and below it.
+typedef _Page = ({Widget head, List<Widget> below});
+
+class _StrandTodayState extends State<StrandToday>
+    with SingleTickerProviderStateMixin {
+  AgendaItem? _task;
+
+  // Another task is another page and another path, further down the thread.
+  GlobalKey _key = GlobalKey();
+  GlobalKey<SnailPathState> _snail = GlobalKey();
+  late _Page _page;
+  late bool _goesOn;
+  late ThreadJoint _into;
+
+  /// The page the snail is leaving, how tall its task was and how far down it
+  /// had been scrolled.
+  ({
+    GlobalKey key,
+    _Page page,
+    SnailLeft snail,
+    double height,
+    double scrolled,
+  })?
+  _left;
+
+  /// Until the page is back at its top, in the next frame.
+  double _held = 0;
+
+  /// What the snail knew when it set off. The rest waits until it is there.
+  ({double progress, bool more})? _set;
+  bool _hurried = false;
+
+  late final _walk = AnimationController.unbounded(vsync: this)
+    ..addStatusListener((status) {
+      if (status == AnimationStatus.completed) setState(_arrive);
+    });
+
+  void _arrive() {
+    _walk.stop();
+    _left = null;
+    _set = null;
+    _held = 0;
+  }
+
+  bool _more(SampleState s) => s.steps.length - s.current.stepsDone > 1;
+
+  void _follow(SampleState s) {
+    final settled = Arrive.of(context)?.clock.value ?? Arrive.settled;
+    final before = _task;
+    _task = s.current;
+    if (before == null) return;
+    if (identical(before, s.current)) {
+      final set = _set;
+      if (set == null || _hurried) return;
+      if (s.running && s.undo == null && s.progress == set.progress) return;
+      // Someone is already going on, so it does not take its time.
+      _hurried = true;
+      final rest = StrandWalk.seconds - _walk.value;
+      _walk.animateTo(StrandWalk.seconds, duration: _seconds(rest / 2));
+      return;
+    }
+    final walks =
+        _left == null &&
+        widget.here &&
+        s.running &&
+        settled == Arrive.settled &&
+        !reduceMotion(context);
+    walks ? _setOff(s) : _arrive();
+    _snail = GlobalKey();
+  }
+
+  static Duration _seconds(double t) =>
+      Duration(milliseconds: (t * 1000).round());
+
+  void _setOff(SampleState s) {
+    final page = _key.currentContext!.findRenderObject()! as RenderBox;
+    final path = _box(_snail, page);
+    final scroll = PrimaryScrollController.of(context);
+    final scrolled = scroll.hasClients ? scroll.offset : 0.0;
+    final now = _snail.currentState!.now;
+    _left = (
+      key: _key,
+      page: _page,
+      snail: (
+        path: path.translate(0, -path.bottom),
+        place: now.place,
+        mood: now.mood,
+        goesOn: _goesOn,
+        into: _into,
+      ),
+      height: path.bottom,
+      scrolled: scrolled,
+    );
+    _held = scrolled;
+    _set = (progress: s.progress, more: _more(s));
+    _hurried = false;
+    _key = GlobalKey();
+    _walk
+      ..value = 0
+      ..animateTo(StrandWalk.seconds, duration: _seconds(StrandWalk.seconds));
+    if (scrolled == 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (scroll.hasClients) scroll.jumpTo(0);
+      setState(() => _held = 0);
+    });
+  }
+
+  static Rect _box(GlobalKey key, RenderBox page) {
+    final box = key.currentContext!.findRenderObject()! as RenderBox;
+    return box.localToGlobal(Offset.zero, ancestor: page) & box.size;
+  }
+
+  @override
+  void didUpdateWidget(StrandToday old) {
+    super.didUpdateWidget(old);
+    // Nobody is watching it any more.
+    if (!widget.here) _arrive();
+  }
+
   VoidCallback? _seen;
   bool _opened = false;
   bool _undo = false;
@@ -34,6 +157,7 @@ class _StrandTodayState extends State<StrandToday> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _follow(SampleScope.of(context));
     final undo = SampleScope.of(context).undo;
     if (identical(undo, _seen)) {
       _opened = true;
@@ -55,6 +179,7 @@ class _StrandTodayState extends State<StrandToday> {
   @override
   void dispose() {
     _hide?.cancel();
+    _walk.dispose();
     super.dispose();
   }
 
@@ -69,45 +194,29 @@ class _StrandTodayState extends State<StrandToday> {
     // The row after the first one shows its top half, so that the day is seen
     // to go on. The room is the same whatever fills it, or the snail would move.
     final room = StrandRow.height(context) * 1.65;
+    final left = _left;
     return Column(
       children: [
         Expanded(
           child: LayoutBuilder(
-            builder: (context, box) => SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: math.max(0, box.maxHeight - room),
-                    ),
-                    child: IntrinsicHeight(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          OnThread(
-                            child: SizedBox(
-                              height: ((box.maxHeight - 560) * .25).clamp(
-                                0,
-                                40,
-                              ),
-                            ),
-                          ),
-                          if (s.busy) _step(s) else _rest(s),
-                          // Measured from the bottom, so the snail stays on the
-                          // same ground whatever the step above it says.
-                          Expanded(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                minHeight: SnailPath.minHeight,
-                              ),
-                              child: _path(s, goesOn: next ?? rest.firstOrNull),
-                            ),
-                          ),
-                        ],
+            builder: (context, box) {
+              final first = next ?? rest.firstOrNull;
+              _goesOn = first != null;
+              _into = OnThread.into(StrandRow.seed(first));
+              _page = (
+                head: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    OnThread(
+                      below: _trail,
+                      child: SizedBox(
+                        height: ((box.maxHeight - 560) * .25).clamp(0, 40),
                       ),
                     ),
-                  ),
+                    if (s.busy) _step(s, _trail) else _rest(s),
+                  ],
+                ),
+                below: [
                   if (next != null) _suggestion(s, next, rest.firstOrNull),
                   for (final (i, item) in rest.indexed)
                     StrandRow(
@@ -120,16 +229,152 @@ class _StrandTodayState extends State<StrandToday> {
                       last: i == rest.length - 1,
                       onTap: () => _open(item),
                     ),
-                  const SizedBox(height: 28),
                 ],
-              ),
-            ),
+              );
+              final height = math.max(0.0, box.maxHeight - room);
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  ClipRect(
+                    clipBehavior: left == null ? Clip.none : Clip.hardEdge,
+                    child: SingleChildScrollView(
+                      child: AnimatedBuilder(
+                        animation: _walk,
+                        builder: (context, pages) => Transform.translate(
+                          offset: Offset(0, switch (left) {
+                            null => 0,
+                            final left =>
+                              (left.height - left.scrolled) *
+                                      (1 - StrandWalk.page(_walk.value)) +
+                                  _held,
+                          }),
+                          child: pages,
+                        ),
+                        child: Stack(
+                          fit: StackFit.passthrough,
+                          clipBehavior: Clip.none,
+                          children: [
+                            if (left != null)
+                              _sheet(
+                                left.key,
+                                left.page,
+                                height,
+                                const SizedBox.expand(),
+                                top: -left.height,
+                              ),
+                            _sheet(_key, _page, height, _path(s)),
+                            if (left != null)
+                              Positioned.fill(
+                                child: IgnorePointer(
+                                  child: CustomPaint(
+                                    painter: StrandWalk(
+                                      StrandColors.of(context),
+                                      clock: _walk,
+                                      from: left.snail,
+                                      to: () => _box(
+                                        _snail,
+                                        _key.currentContext!.findRenderObject()!
+                                            as RenderBox,
+                                      ),
+                                      into: _into,
+                                      place: (
+                                        front: _set!.progress,
+                                        shell: _set!.progress,
+                                        loop: _set!.more ? 1 : 0,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (left != null)
+                    Align(
+                      alignment: Alignment.topCenter,
+                      child: StrandVeil(
+                        _walk.drive(Animatable.fromCallback(StrandWalk.veil)),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ),
         SizedBox(
           height: MediaQuery.paddingOf(context).bottom - StrandDock.above,
         ),
       ],
+    );
+  }
+
+  /// While the snail walks here, the thread is drawn as it goes.
+  Strand get _trail => _left == null ? Strand.done : Strand.none;
+
+  /// One page. With a [top] it is the one being left, on its way out.
+  Widget _sheet(
+    GlobalKey key,
+    _Page page,
+    double height,
+    Widget path, {
+    double? top,
+  }) {
+    final leaves = top != null;
+    final shown = _left == null
+        ? kAlwaysCompleteAnimation
+        : _walk.drive(Animatable.fromCallback(StrandWalk.shown));
+    return Positioned(
+      key: key,
+      top: top,
+      left: leaves ? 0 : null,
+      right: leaves ? 0 : null,
+      child: IgnorePointer(
+        ignoring: leaves,
+        child: ExcludeSemantics(
+          excluding: leaves,
+          child: FadeTransition(
+            opacity: leaves ? kAlwaysCompleteAnimation : shown,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: height),
+                  child: IntrinsicHeight(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        page.head,
+                        // Measured from the bottom, so the snail stays on the
+                        // same ground whatever the step above it says.
+                        Expanded(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: SnailPath.minHeight,
+                            ),
+                            child: path,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                FadeTransition(
+                  opacity: leaves
+                      ? ReverseAnimation(shown)
+                      : kAlwaysCompleteAnimation,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: page.below,
+                  ),
+                ),
+                const SizedBox(height: 28),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -143,23 +388,24 @@ class _StrandTodayState extends State<StrandToday> {
     },
   );
 
-  /// Another task is another path, so the snail does not walk back over it.
-  Widget _path(SampleState s, {required AgendaItem? goesOn}) =>
-      AnimatedSwitcher(
-        duration: motion(context, Motion.swap),
-        layoutBuilder: (current, previous) =>
-            Stack(fit: StackFit.expand, children: [...previous, ?current]),
-        child: SnailPath(
-          key: ValueKey(s.current),
-          awake: s.running,
-          progress: s.progress,
-          step: s.undo,
-          more: s.steps.length - s.current.stepsDone > 1,
-          goesOn: goesOn != null,
-        ),
-      );
+  /// When the snail does not walk to another task, its path changes in place.
+  Widget _path(SampleState s) => AnimatedSwitcher(
+    duration: motion(context, Motion.swap),
+    layoutBuilder: (current, previous) =>
+        Stack(fit: StackFit.expand, children: [...previous, ?current]),
+    child: SnailPath(
+      key: _snail,
+      away: _left != null,
+      awake: _set != null || s.running,
+      progress: _set?.progress ?? s.progress,
+      step: _set == null ? s.undo : null,
+      more: _set?.more ?? _more(s),
+      goesOn: _goesOn,
+      into: _into,
+    ),
+  );
 
-  Widget _step(SampleState s) {
+  Widget _step(SampleState s, Strand strand) {
     final c = StrandColors.of(context);
     final title = context.tr(s.taskTitle);
     final label = s.steps.length > 1
@@ -172,6 +418,7 @@ class _StrandTodayState extends State<StrandToday> {
         ? null
         : title;
     return OnThread(
+      below: strand,
       padding: const EdgeInsets.only(top: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

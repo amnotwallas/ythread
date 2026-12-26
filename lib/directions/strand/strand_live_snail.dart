@@ -70,12 +70,16 @@ abstract final class LiveSnail {
     .1, 0, 0,
   ];
 
+  /// With [along] it bends: every point of the grid is taken to its place on
+  /// the line it follows, at [scale].
   static void paint(
     Canvas canvas, {
     required Color thread,
     required Color shell,
     required SnailMood mood,
     double shellAt = shellX,
+    Offset Function(Offset)? along,
+    double scale = 1,
   }) {
     final (:out, :low, :horns, :look, :swell, :roll) = mood;
     final behind = shellAt - shellX;
@@ -102,9 +106,19 @@ abstract final class LiveSnail {
       return Offset(p.dx + behind * weight, math.min(p.dy, ground));
     }
 
+    canvas.save();
+    if (along != null) {
+      const step = Offset(6, 0);
+      final rest = Offset(shellAt, ground - back);
+      final at = along(rest), way = along(rest - step) - along(rest + step);
+      canvas
+        ..translate(at.dx, at.dy)
+        ..rotate(way.direction)
+        ..scale(-scale, scale);
+    } else {
+      canvas.translate(shellAt, ground - back);
+    }
     canvas
-      ..save()
-      ..translate(shellAt, ground - back)
       ..rotate(roll)
       ..scale(1 + swell);
     Snail.shell(canvas, shell);
@@ -117,7 +131,20 @@ abstract final class LiveSnail {
       final a = point(i), b = point(i + 1), c = point(i + 2);
       body.cubicTo(a.dx, a.dy, b.dx, b.dy, c.dx, c.dy);
     }
-    canvas.drawPath(body..close(), Paint()..color = thread);
+    Path bent(Path path) {
+      if (along == null) return path;
+      final out = Path();
+      for (final m in path.computeMetrics()) {
+        final n = (m.length / 5).ceil();
+        out.addPolygon([
+          for (var i = 0; i <= n; i++)
+            along(m.getTangentForOffset(m.length * i / n)!.position),
+        ], m.isClosed);
+      }
+      return out;
+    }
+
+    canvas.drawPath(bent(body..close()), Paint()..color = thread);
 
     // The horns grow out of the top of the head and lean with it.
     final top = point(12), front = point(15);
@@ -144,12 +171,18 @@ abstract final class LiveSnail {
       final a = turned(bend), b = turned(tip);
       canvas
         ..drawPath(
-          Path()
-            ..moveTo(base.dx, base.dy)
-            ..quadraticBezierTo(a.dx, a.dy, b.dx, b.dy),
-          line..strokeWidth = mix(9, 12, long),
+          bent(
+            Path()
+              ..moveTo(base.dx, base.dy)
+              ..quadraticBezierTo(a.dx, a.dy, b.dx, b.dy),
+          ),
+          line..strokeWidth = mix(9, 12, long) * scale,
         )
-        ..drawCircle(b, mix(6, 12.5, long), Paint()..color = thread);
+        ..drawCircle(
+          along?.call(b) ?? b,
+          mix(6, 12.5, long) * scale,
+          Paint()..color = thread,
+        );
     }
   }
 }

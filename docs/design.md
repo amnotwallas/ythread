@@ -49,6 +49,7 @@ Today answers one question: what do I do now? It shows the step, its note and a 
 - "I'm stuck" is the only way out. It offers smaller steps, or switching to an easier task.
 - The snail stands on the thread, as far along as the steps that are done. The stretch is the same for any number of steps, so a long task moves it a little at a time.
 - When a step is done it walks on, slowly, and its trail grows. The next step shows at once; nobody has to wait for it. It goes back only when a step is undone or added, never for being late.
+- Another task is further down the same thread. The page moves there at once and the snail follows: around the turn, down the side and up to its first stop. It takes about six seconds that nobody has to wait for. If a button is pressed meanwhile, it hurries.
 - Paused, it sleeps in its shell, right where you left it. Running, it is out with its head up.
 - It answers a touch, once. Asleep, it puts its head out and goes back to sleep; awake, it draws into its shell and comes out again. It starts nothing and rewards nothing, and with reduced motion it changes place without moving.
 - It keeps the same ground whatever the step says. The main action stays in view while Today scrolls.

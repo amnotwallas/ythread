@@ -120,7 +120,7 @@ class _StrandShellState extends State<StrandShell>
                   child: PrimaryScrollController(
                     controller: _scroll[i],
                     child: switch (i) {
-                      0 => const StrandToday(),
+                      0 => StrandToday(here: here),
                       1 => StrandAgenda(openToday: () => _go(0)),
                       _ => StrandReminders(openToday: () => _go(0)),
                     },

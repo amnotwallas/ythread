@@ -11,6 +11,7 @@ import 'package:ythread/directions/strand/strand_live_snail.dart';
 import 'package:ythread/directions/strand/strand_opening.dart';
 import 'package:ythread/directions/strand/strand_snail_path.dart';
 import 'package:ythread/directions/strand/strand_style.dart';
+import 'package:ythread/directions/strand/strand_walk.dart';
 import 'package:ythread/directions/strand/strand_when.dart';
 import 'package:ythread/prototype/review_home.dart';
 import 'package:ythread/prototype/sample_state.dart';
@@ -540,7 +541,7 @@ void main() {
     expect(t.getRect(find.text('Choose another')), chip);
     await t.tap(find.text('Start'));
     await t.pump(const Duration(seconds: 1));
-    expect(find.text('Water the balcony plants'), findsOneWidget);
+    expect(find.text('Water the balcony plants').hitTestable(), findsOneWidget);
     expect(find.text('Step done'), findsOneWidget);
     await t.pumpAndSettle(const Duration(seconds: 1));
   });
@@ -726,6 +727,187 @@ void main() {
       await t.tap(find.text('Start'));
       await t.pumpAndSettle();
       expect(painter(t).place.front, 0);
+      expect(pose(t).out, 1);
+    });
+
+    final walk = find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.painter is StrandWalk,
+    );
+    Offset front(WidgetTester t) {
+      final painter = t.widget<CustomPaint>(walk).painter! as StrandWalk;
+      return t.getTopLeft(walk) + painter.front;
+    }
+
+    Future<void> start(WidgetTester t, String title) async {
+      _state(t).begin(_item(t, title));
+      await t.pump();
+      // The page goes back to its top in the next frame.
+      await t.pump();
+    }
+
+    testWidgets('walks to the next task along the thread', (t) async {
+      for (final (size, text) in [
+        (const Size(412, 915), 1.0),
+        (const Size(360, 640), 1.0),
+        (const Size(360, 640), 2.0),
+        (const Size(800, 1200), 1.0),
+      ]) {
+        await _open(t, '/today', size: size, text: text);
+        await t.drag(
+          find.byType(SingleChildScrollView).first,
+          const Offset(0, -60),
+        );
+        await t.pumpAndSettle();
+        final before = snail(t);
+        await start(t, 'Send the invoice to Marta');
+        // It leaves from where it was, on the same ground.
+        expect(front(t).dy, closeTo(before.bottom - 6, .5), reason: '$size');
+        expect(front(t).dx, closeTo(before.right - 60, .5), reason: '$size');
+        // The new step can be used at once, though the snail is still away.
+        expect(find.text('Step done').hitTestable(), findsOneWidget);
+        await t.pump(const Duration(milliseconds: 300));
+        expect(find.bySemanticsLabel('Step done'), findsOneWidget);
+        var last = front(t);
+        for (var i = 0; i < 65; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+          final now = front(t);
+          expect(now.dx, inInclusiveRange(30, size.width - 20));
+          expect((now - last).distance, lessThan(90), reason: '$i');
+          last = now;
+        }
+        await t.pumpAndSettle();
+        expect(walk, findsNothing);
+        expect(snail(t).right - 60, closeTo(last.dx, .5));
+        expect(snail(t).bottom - 6, closeTo(last.dy, .5));
+        expect(find.text('Send the invoice to Marta'), findsOneWidget);
+        expect(
+          t
+              .state<ScrollableState>(find.byType(Scrollable).first)
+              .position
+              .pixels,
+          0,
+        );
+        expect(t.takeException(), isNull);
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('sets off and arrives without a jump', (t) async {
+      /// What is drawn around the snail.
+      Future<List<int>> drawn(Rect at) async {
+        final layer = t.binding.renderViews.first.debugLayer! as OffsetLayer;
+        final bytes = await t.runAsync(() async {
+          final image = await layer.toImage(at);
+          return image.toByteData();
+        });
+        return bytes!.buffer.asUint8List();
+      }
+
+      void same(List<int> a, List<int> b) {
+        var off = 0;
+        for (var i = 0; i < a.length; i++) {
+          if ((a[i] - b[i]).abs() > 90) off++;
+        }
+        expect(off / a.length, lessThan(.002));
+      }
+
+      await _open(t, '/today');
+      await t.tap(find.text('Resume'));
+      await t.pumpAndSettle();
+      final around = snail(t).inflate(20);
+      final before = await drawn(around);
+      await start(t, 'Send the invoice to Marta');
+      same(before, await drawn(around));
+      await t.pump(const Duration(milliseconds: 6980));
+      expect(walk, findsOneWidget);
+      final last = await drawn(around);
+      await t.pumpAndSettle();
+      expect(walk, findsNothing);
+      same(last, await drawn(around));
+    });
+
+    testWidgets('its thread runs into the next row without a break', (t) async {
+      /// Where the thread crosses a line one pixel high.
+      Future<double> across(double y) async {
+        final layer = t.binding.renderViews.first.debugLayer! as OffsetLayer;
+        final bytes = await t.runAsync(() async {
+          final image = await layer.toImage(Rect.fromLTWH(0, y, 62, 1));
+          return image.toByteData();
+        });
+        final light = bytes!.buffer.asUint8List();
+        var sum = 0.0, weight = 0.0;
+        for (var x = 0; x < 62; x++) {
+          final dark = 243.0 - light[x * 4];
+          if (dark < 30) continue;
+          sum += x * dark;
+          weight += dark;
+        }
+        return sum / weight;
+      }
+
+      await _open(t, '/today');
+      for (final title in [
+        'Send the invoice to Marta',
+        'Water the balcony plants',
+        'Renew passport',
+      ]) {
+        // What comes after is another one each time, with a clock or a loop.
+        _state(t)
+          ..setDone(_item(t, 'Send the invoice to Marta'), title[0] == 'W')
+          ..begin(_item(t, title));
+        await t.pumpAndSettle();
+        final seam = t.getBottomLeft(path).dy.roundToDouble();
+        expect(
+          await across(seam - 1),
+          closeTo(await across(seam), 1),
+          reason: title,
+        );
+      }
+    });
+
+    testWidgets('can be left behind while it walks', (t) async {
+      await _open(t, '/today');
+      final slides = _item(t, 'Slides for the project review');
+      await start(t, slides.title);
+      await t.pump(const Duration(seconds: 1));
+      // A step finished under way counts now; the snail catches up later.
+      await t.tap(find.text('Step done'));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(slides.stepsDone, 1);
+      expect(find.text('Write a rough draft').hitTestable(), findsOneWidget);
+      expect(walk, findsOneWidget);
+      await t.pumpAndSettle();
+      expect(painter(t).place.front, closeTo(1 / 3, .001));
+
+      // Another task under way is another path at once.
+      await start(t, 'Take out the trash');
+      await t.pump(const Duration(seconds: 1));
+      await start(t, 'Water the balcony plants');
+      expect(walk, findsNothing);
+      await t.pumpAndSettle();
+      expect(path, findsOneWidget);
+      expect(painter(t).place.front, 0);
+
+      // Nobody watches it from another place.
+      await start(t, 'Take out the trash');
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.text('Agenda'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Today').first);
+      await t.pumpAndSettle();
+      expect(walk, findsNothing);
+      expect(pose(t).out, 1);
+      expect(t.takeException(), isNull);
+      await after(t, 6000);
+    });
+
+    testWidgets('does not walk with reduced motion', (t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      await _open(t, '/today');
+      await start(t, 'Take out the trash');
+      expect(walk, findsNothing);
+      expect(find.text('Take out the trash').hitTestable(), findsOneWidget);
       expect(pose(t).out, 1);
     });
 
