@@ -72,7 +72,9 @@ Snails take their time. The head is a y and the shell is a wound thread. The lau
 
 The system launch screen already shows the shell, asleep, so there is no empty moment. The snail looks out and rises. On the first launch it then stretches while its name lands on its back, and the same body becomes the welcome; a tap goes straight there. After that the loading only wakes the snail, in about a second, and Today opens.
 
-Nothing is saved yet, so the prototype always opens as a first launch.
+It shows only when the app really starts. Coming back from the background returns to the same screen as it was.
+
+The welcome is meant to appear once. Nothing is saved yet, so the prototype always opens as a first launch.
 
 ## Welcome
 
