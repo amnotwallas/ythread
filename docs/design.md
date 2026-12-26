@@ -30,7 +30,8 @@ One floating piece holds the active step, the three places (Today, Agenda, Inbox
 - Everything keeps its position on every screen, so capturing never needs a search. In Settings, only the step and the capture button remain.
 - On Today the step is already in large type, so its row becomes the Resume button.
 - Resume stays the main action. Capture is a softer amber plus, the colour of every branch.
-- It has the same shape on Android and iOS, with each platform's own icons.
+- It has the same shape on Android and iOS.
+- The places have icons of our own, in the thread's round stroke: the shell for Today, the thread and its knots for Agenda, and a branch for Inbox, whose tip carries the number of thoughts waiting. The settings gear matches them.
 
 ## The snail
 
@@ -57,7 +58,7 @@ One snail, stretched over three pages: the head ("One step at a time"), the back
 - Text and button colour pairs meet a 4.5:1 contrast ratio in both themes.
 - Main screens are checked for labelled tap targets of at least 48 × 48.
 - Custom motion switches off when the system asks for reduced motion. An automated test covers the welcome only.
-- Icons, switches and page transitions follow each platform.
+- Icons for common actions, switches and page transitions follow each platform.
 
 ## Not decided yet
 

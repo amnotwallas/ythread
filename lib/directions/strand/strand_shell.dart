@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../prototype/motion.dart';
-import '../../prototype/platform.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
 import 'strand_dock.dart';
 import 'strand_flow.dart';
+import 'strand_icons.dart';
 import 'strand_settings.dart';
 import 'strand_style.dart';
 
@@ -60,7 +60,10 @@ class _Header extends StatelessWidget {
           child: Text(context.tr(title), style: strandType(17, weight: 560)),
         ),
         StrandIconButton(
-          icon: PIcon.settings(context),
+          icon: StrandIcon(
+            StrandGlyph.settings,
+            color: StrandColors.of(context).ink,
+          ),
           label: context.tr('Settings'),
           onTap: () => strandPush(context, const StrandSettings()),
         ),

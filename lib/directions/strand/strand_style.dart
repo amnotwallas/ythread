@@ -384,7 +384,7 @@ class StrandIconButton extends StatelessWidget {
     required this.label,
     required this.onTap,
   });
-  final IconData icon;
+  final Widget icon;
   final String label;
   final VoidCallback onTap;
 
@@ -393,6 +393,8 @@ class StrandIconButton extends StatelessWidget {
     onPressed: onTap,
     tooltip: label,
     constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-    icon: Icon(icon, size: 24, color: StrandColors.of(context).ink),
+    iconSize: 24,
+    color: StrandColors.of(context).ink,
+    icon: icon,
   );
 }

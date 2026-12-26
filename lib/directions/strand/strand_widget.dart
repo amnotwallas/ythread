@@ -4,6 +4,7 @@ import '../../prototype/platform.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
 import '../../prototype/widget_stage.dart';
+import 'strand_icons.dart';
 import 'strand_style.dart';
 
 class StrandWidgetPreview extends StatelessWidget {
@@ -170,7 +171,9 @@ class _Branch extends StatelessWidget {
         color: c.branchWash,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Icon(PIcon.add(context), size: 24, color: c.branch),
+      child: Center(
+        child: StrandIcon(StrandGlyph.add, size: 24, color: c.branch),
+      ),
     );
   }
 }

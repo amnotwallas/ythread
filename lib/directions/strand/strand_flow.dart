@@ -79,7 +79,7 @@ class _StrandFocusState extends State<StrandFocus>
                           ),
                         ),
                         StrandIconButton(
-                          icon: PIcon.collapse(context),
+                          icon: Icon(PIcon.collapse(context)),
                           label: context.tr('Back to Today'),
                           onTap: () => Navigator.of(context).maybePop(),
                         ),
@@ -749,7 +749,7 @@ class _StrandOverwhelmedState extends State<StrandOverwhelmed>
             child: Padding(
               padding: const EdgeInsets.only(right: 8),
               child: StrandIconButton(
-                icon: PIcon.close(context),
+                icon: Icon(PIcon.close(context)),
                 label: context.tr('Close'),
                 onTap: () => Navigator.of(context).maybePop(),
               ),

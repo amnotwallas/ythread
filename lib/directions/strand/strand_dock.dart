@@ -7,6 +7,7 @@ import '../../prototype/platform.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
 import 'strand_flow.dart';
+import 'strand_icons.dart';
 import 'strand_style.dart';
 
 /// The one piece at the bottom of the app: the step you are on, the three
@@ -226,7 +227,7 @@ class _Places extends StatelessWidget {
     final c = StrandColors.of(context);
     final radius = BorderRadius.circular(StrandDock._inner);
 
-    Widget place(int i, String name, IconData Function({bool on}) icon) {
+    Widget place(int i, String name, StrandGlyph glyph) {
       final on = i == index;
       final count = i == 2 ? waiting : 0;
       final color = on ? c.thread : c.quiet;
@@ -245,13 +246,7 @@ class _Places extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Badge(
-                    isLabelVisible: count > 0,
-                    backgroundColor: c.branch,
-                    textColor: c.raised,
-                    label: Text('$count'),
-                    child: Icon(icon(on: on), size: 24, color: color),
-                  ),
+                  StrandIcon(glyph, color: color, bold: on, count: count),
                   const SizedBox(height: 3),
                   Text(
                     label,
@@ -297,13 +292,9 @@ class _Places extends StatelessWidget {
           ),
           Row(
             children: [
-              place(0, 'Today', ({on = false}) => PIcon.today(context, on: on)),
-              place(
-                1,
-                'Agenda',
-                ({on = false}) => PIcon.agenda(context, on: on),
-              ),
-              place(2, 'Inbox', ({on = false}) => PIcon.inbox(context, on: on)),
+              place(0, 'Today', StrandGlyph.today),
+              place(1, 'Agenda', StrandGlyph.agenda),
+              place(2, 'Inbox', StrandGlyph.inbox),
             ],
           ),
         ],
@@ -333,7 +324,9 @@ class _CaptureButton extends StatelessWidget {
             onTap: () => showStrandCapture(context),
             child: SizedBox.square(
               dimension: StrandDock._row,
-              child: Icon(PIcon.add(context), size: 28, color: c.branch),
+              child: Center(
+                child: StrandIcon(StrandGlyph.add, size: 28, color: c.branch),
+              ),
             ),
           ),
         ),
