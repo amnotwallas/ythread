@@ -199,6 +199,7 @@ class _Row extends StatelessWidget {
     return MergeSemantics(
       child: Semantics(
         button: true,
+        enabled: true,
         checked: item.done,
         child: InkWell(
           onTap: onTap,

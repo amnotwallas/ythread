@@ -419,6 +419,8 @@ class _StepsSheet extends StatelessWidget {
           for (final (i, step) in s.steps.indexed)
             MergeSemantics(
               child: Semantics(
+                button: true,
+                enabled: true,
                 checked: step.done,
                 child: InkWell(
                   onTap: () => s.toggle(step),
