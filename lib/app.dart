@@ -8,7 +8,8 @@ import 'prototype/sample_state.dart';
 import 'prototype/strings.dart';
 
 /// Every screen is addressable by name, such as `/today` or `/focus`. `/` opens
-/// the app as on a first launch, and `/review` lists all screens.
+/// the app as on a first launch, and `/review` lists all screens when
+/// [allScreens] is on.
 class PrototypeApp extends StatefulWidget {
   const PrototypeApp({super.key, this.initialRoute});
   final String? initialRoute;
@@ -24,7 +25,7 @@ class _PrototypeAppState extends State<PrototypeApp> {
     final name = settings.name!.substring(1);
     return MaterialPageRoute<void>(
       settings: settings,
-      builder: (_) => name == 'review'
+      builder: (_) => allScreens && name == 'review'
           ? const ReviewHome()
           : StrandTheme(
               child: strandScreen(name.isEmpty ? 'first-launch' : name),

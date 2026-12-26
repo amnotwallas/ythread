@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../prototype/platform.dart';
+import '../../prototype/review_home.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/settings_model.dart';
 import '../../prototype/strings.dart';
@@ -143,15 +144,16 @@ class StrandSettings extends StatelessWidget {
         children: [
           for (final (title, rows) in [
             ...settingsFor(s),
-            (
-              'Prototype',
-              const [
-                ActionSetting(
-                  'All screens',
-                  'For design review. Not part of the app.',
-                ),
-              ],
-            ),
+            if (allScreens)
+              (
+                'Prototype',
+                const [
+                  ActionSetting(
+                    'All screens',
+                    'For design review. Not part of the app.',
+                  ),
+                ],
+              ),
           ]) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(hang, 22, edge, 4),

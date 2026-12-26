@@ -210,6 +210,15 @@ void main() {
     expect(find.text('One step at a time'), findsOneWidget);
   });
 
+  testWidgets('the list of all screens needs its debug flag', (t) async {
+    await _open(t, '/settings', size: const Size(412, 2000));
+    expect(find.text('Import a copy'), findsOneWidget);
+    expect(
+      find.text('All screens'),
+      allScreens ? findsOneWidget : findsNothing,
+    );
+  });
+
   testWidgets('reduced motion skips the opening', (t) async {
     t.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);

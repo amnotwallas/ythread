@@ -14,7 +14,19 @@ Requires Flutter 3.47 or later.
 flutter run
 ```
 
-The app opens as on a first launch. Settings, All screens lists every screen; to open one directly, pass its name, for example `flutter run --route /focus`.
+The app opens as on a first launch. To open one screen directly, pass its name:
+
+```bash
+flutter run --route /focus
+```
+
+### Debug flag
+
+`ALL_SCREENS` adds a list of every screen to the end of Settings. It is `false` unless you turn it on, in any build mode:
+
+```bash
+flutter run --dart-define=ALL_SCREENS=true
+```
 
 ```bash
 flutter test

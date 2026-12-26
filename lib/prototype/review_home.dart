@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+/// Debug flag: adds the list of all screens to Settings and opens `/review`.
+/// Off unless the app is run or built with `--dart-define=ALL_SCREENS=true`.
+const allScreens = bool.fromEnvironment('ALL_SCREENS');
+
 /// Entry point for hands-on review. Not part of the product.
 class ReviewHome extends StatelessWidget {
   const ReviewHome({super.key});
