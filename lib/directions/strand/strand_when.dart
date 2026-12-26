@@ -31,7 +31,7 @@ class StrandChoice extends StatelessWidget {
           backgroundColor: on ? c.wash : null,
           foregroundColor: on ? c.thread : c.ink,
           minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           // The outline grows inwards and the letters keep their weight, so
           // choosing one never moves the others.
           side: BorderSide(color: on ? c.thread : c.rule, width: on ? 2 : 1),
@@ -203,7 +203,6 @@ class _StrandMonthState extends State<StrandMonth> {
 Future<void> showStrandWhen(BuildContext context, AgendaItem item) =>
     strandSheet<void>(context, _WhenSheet(item));
 
-/// The day, the hour if it has one, and whether to say so.
 class _WhenSheet extends StatefulWidget {
   const _WhenSheet(this.item);
   final AgendaItem item;
@@ -213,182 +212,275 @@ class _WhenSheet extends StatefulWidget {
 }
 
 class _WhenSheetState extends State<_WhenSheet> {
-  late DateTime? _day = widget.item.day;
-  late TimeOfDay? _time = widget.item.time;
-  late bool _remind = widget.item.remind;
-  late bool _someday = widget.item.someday;
-
-  /// The hour takes the place of the month, so the sheet keeps its size and
-  /// nothing opens on top of it.
-  bool _hours = false;
-
-  void _pick(DateTime day) => setState(() {
-    _day = day;
-    _someday = false;
-    _hours = false;
-  });
-
-  void _never() => setState(() {
-    _day = _time = null;
-    _remind = _hours = false;
-    _someday = true;
-  });
-
-  void _setTime(TimeOfDay time) => setState(() {
-    _time = time;
-    _day ??= today;
-    _someday = false;
-  });
-
-  void _openHours() => setState(() {
-    _hours = !_hours;
-    if (_hours && _time == null) _setTime(const TimeOfDay(hour: 9, minute: 0));
-  });
+  late When _when = (
+    day: widget.item.day,
+    time: widget.item.time,
+    remind: widget.item.remind,
+    someday: widget.item.someday,
+  );
 
   void _save() {
     SampleScope.of(context).plan(
       widget.item,
-      day: _day,
-      time: _time,
-      remind: _remind,
-      someday: _someday,
+      day: _when.day,
+      time: _when.time,
+      remind: _when.remind,
+      someday: _when.someday,
     );
     Navigator.of(context).pop();
   }
 
   @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Flexible(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(top: 20),
+          child: StrandWhen(
+            _when,
+            onChanged: (when) => setState(() => _when = when),
+          ),
+        ),
+      ),
+      Padding(
+        padding: EdgeInsets.fromLTRB(
+          edge,
+          10,
+          edge,
+          MediaQuery.viewPaddingOf(context).bottom + 12,
+        ),
+        child: StrandButton(label: context.tr('Done'), onTap: _save),
+      ),
+    ],
+  );
+}
+
+typedef When = ({DateTime? day, TimeOfDay? time, bool remind, bool someday});
+
+/// With no day at all, something stays with the ideas.
+const When noDay = (day: null, time: null, remind: false, someday: false);
+
+enum _Picker { none, days, hours }
+
+/// The day, the hour if it has one, and whether to say so.
+class StrandWhen extends StatefulWidget {
+  const StrandWhen(
+    this.when, {
+    super.key,
+    required this.onChanged,
+    this.writing,
+  });
+  final When when;
+  final ValueChanged<When> onChanged;
+
+  /// Something is being written above. The month and the hours then wait until
+  /// they are asked for, and take turns with the keyboard.
+  final FocusNode? writing;
+
+  @override
+  State<StrandWhen> createState() => _StrandWhenState();
+}
+
+class _StrandWhenState extends State<StrandWhen> {
+  late final _rest = widget.writing == null ? _Picker.days : _Picker.none;
+
+  /// The hour takes the place of the month, so nothing opens on top.
+  late _Picker _picker = _rest;
+
+  When get _when => widget.when;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.writing?.addListener(_written);
+  }
+
+  @override
+  void dispose() {
+    widget.writing?.removeListener(_written);
+    super.dispose();
+  }
+
+  void _written() {
+    if (widget.writing!.hasFocus && _picker != _rest) _show(_rest);
+  }
+
+  void _show(_Picker picker) {
+    if (picker != _rest) widget.writing?.unfocus();
+    setState(() => _picker = picker);
+  }
+
+  void _pick(DateTime day) {
+    widget.onChanged((
+      day: day,
+      time: _when.time,
+      remind: _when.remind,
+      someday: false,
+    ));
+    _show(_rest);
+  }
+
+  void _noDay({required bool someday}) {
+    widget.onChanged((day: null, time: null, remind: false, someday: someday));
+    _show(_rest);
+  }
+
+  /// An hour without a day means today.
+  void _set(TimeOfDay time, {required bool remind}) => widget.onChanged((
+    day: _when.day ?? today,
+    time: time,
+    remind: remind,
+    someday: false,
+  ));
+
+  void _noTime() {
+    widget.onChanged((
+      day: _when.day,
+      time: null,
+      remind: false,
+      someday: _when.someday,
+    ));
+    _show(_rest);
+  }
+
+  void _toggleHours() {
+    if (_picker == _Picker.hours) return _show(_rest);
+    if (_when.time == null) {
+      _set(firstHour(_when.day ?? today), remind: false);
+    }
+    _show(_Picker.hours);
+  }
+
+  /// A reminder needs an hour to come at.
+  void _setRemind(bool on) => on || _when.time != null
+      ? _set(_when.time ?? firstHour(_when.day ?? today), remind: on)
+      : null;
+
+  @override
   Widget build(BuildContext context) {
     final c = StrandColors.of(context);
     final label = strandType(17.5, weight: 480, height: 1.3);
+    final day = _when.day, time = _when.time;
+    final writing = widget.writing != null;
+    final other = day != null && day != today && day != tomorrow;
+    final hours = _picker == _Picker.hours;
     return Column(
-      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Flexible(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.only(top: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: edge),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final (name, day) in [
-                        ('Today', today),
-                        ('Tomorrow', tomorrow),
-                      ])
-                        StrandChoice(
-                          context.tr(name),
-                          on: _day == day,
-                          onTap: () => _pick(day),
-                        ),
-                      StrandChoice(
-                        context.tr('Someday'),
-                        on: _someday,
-                        onTap: _never,
-                      ),
-                    ],
-                  ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: edge),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 8,
+            children: [
+              if (writing)
+                StrandChoice(
+                  context.tr('Ideas'),
+                  on: day == null,
+                  onTap: () => _noDay(someday: false),
                 ),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+              for (final (name, date) in [
+                ('Today', today),
+                ('Tomorrow', tomorrow),
+              ])
+                StrandChoice(
+                  context.tr(name),
+                  on: day == date,
+                  onTap: () => _pick(date),
+                ),
+              if (writing)
+                StrandChoice(
+                  other ? context.day(day) : context.tr('Another day'),
+                  on: other,
+                  onTap: () => _show(_Picker.days),
+                )
+              else
+                StrandChoice(
+                  context.tr('Someday'),
+                  on: _when.someday,
+                  onTap: () => _noDay(someday: true),
+                ),
+            ],
+          ),
+        ),
+        AnimatedSize(
+          duration: motion(context, Motion.resize),
+          curve: Motion.ease,
+          alignment: Alignment.topCenter,
+          child: _picker == _Picker.none
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                   child: SizedBox(
                     height: StrandMonth.height,
                     child: Relay(
                       alignment: Alignment.center,
-                      child: _hours
+                      child: hours
                           ? _Wheel(
                               key: const ValueKey('hours'),
-                              time: _time!,
-                              onChanged: _setTime,
-                              onNone: () => setState(() {
-                                _time = null;
-                                _remind = _hours = false;
-                              }),
+                              time: time!,
+                              onChanged: (time) =>
+                                  _set(time, remind: _when.remind),
+                              onNone: _noTime,
                             )
                           : StrandMonth(
                               key: const ValueKey('days'),
-                              selected: _day,
+                              selected: day,
                               onPick: _pick,
                             ),
                     ),
                   ),
                 ),
-                Semantics(
-                  button: true,
-                  expanded: _hours,
-                  child: InkWell(
-                    onTap: _openHours,
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 52),
-                      padding: const EdgeInsets.fromLTRB(28, 8, 28, 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(context.tr('Time'), style: label),
-                          ),
-                          Text(
-                            _time == null
-                                ? context.tr('No time')
-                                : context.hour(_time!),
-                            style: strandType(
-                              17.5,
-                              weight: _time == null ? 420 : 640,
-                              height: 1.3,
-                              color: _hours
-                                  ? c.thread
-                                  : _time == null
-                                  ? c.quiet
-                                  : c.ink,
-                            ),
-                          ),
-                        ],
-                      ),
+        ),
+        if (writing) const SizedBox(height: 8),
+        Semantics(
+          button: true,
+          expanded: hours,
+          child: InkWell(
+            onTap: _toggleHours,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              padding: const EdgeInsets.fromLTRB(28, 8, 28, 8),
+              child: Row(
+                children: [
+                  Expanded(child: Text(context.tr('Time'), style: label)),
+                  Text(
+                    time == null ? context.tr('No time') : context.hour(time),
+                    style: strandType(
+                      17.5,
+                      weight: time == null ? 420 : 640,
+                      height: 1.3,
+                      color: hours
+                          ? c.thread
+                          : time == null
+                          ? c.quiet
+                          : c.ink,
                     ),
                   ),
-                ),
-                MergeSemantics(
-                  child: InkWell(
-                    onTap: () => _setRemind(!_remind),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 52),
-                      padding: const EdgeInsets.fromLTRB(28, 2, 24, 2),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(context.tr('Remind me'), style: label),
-                          ),
-                          StrandSwitch(value: _remind, onChanged: _setRemind),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            edge,
-            10,
-            edge,
-            MediaQuery.viewPaddingOf(context).bottom + 12,
+        MergeSemantics(
+          child: InkWell(
+            onTap: () => _setRemind(!_when.remind),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              padding: const EdgeInsets.fromLTRB(28, 2, 24, 2),
+              child: Row(
+                children: [
+                  Expanded(child: Text(context.tr('Remind me'), style: label)),
+                  StrandSwitch(value: _when.remind, onChanged: _setRemind),
+                ],
+              ),
+            ),
           ),
-          child: StrandButton(label: context.tr('Done'), onTap: _save),
         ),
       ],
     );
-  }
-
-  /// A reminder needs an hour to come at.
-  void _setRemind(bool on) {
-    if (on && _time == null) _setTime(const TimeOfDay(hour: 9, minute: 0));
-    setState(() => _remind = on);
   }
 }
 

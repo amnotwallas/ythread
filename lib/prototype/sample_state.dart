@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// In-memory sample data for the design prototypes.
@@ -17,6 +19,11 @@ enum Section { ideas, today, upcoming, someday }
 final today = DateTime(2026, 12, 26);
 final tomorrow = DateTime(2026, 12, 27);
 final _now = DateTime(2026, 12, 26, 16);
+
+/// Offered when something has no hour yet: nine, or the next one if it is for
+/// today.
+TimeOfDay firstHour(DateTime day) =>
+    TimeOfDay(hour: day == today ? math.min(_now.hour + 1, 23) : 9, minute: 0);
 
 /// Anything there is to do. An idea is the same thing with less filled in, and
 /// steps are only for what feels too big.
@@ -385,8 +392,16 @@ class SampleState extends ChangeNotifier {
   }
 
   /// Without a day it is an idea.
-  void capture(String text, {DateTime? day}) =>
-      update(() => agenda.add(AgendaItem(text, day: day, turn: _turn++)));
+  void capture(
+    String text, {
+    DateTime? day,
+    TimeOfDay? time,
+    bool remind = false,
+  }) => update(
+    () => agenda.add(
+      AgendaItem(text, day: day, time: time, remind: remind, turn: _turn++),
+    ),
+  );
 }
 
 class SampleScope extends InheritedNotifier<SampleState> {

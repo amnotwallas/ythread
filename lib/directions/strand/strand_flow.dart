@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../prototype/motion.dart';
 import '../../prototype/announce.dart';
-import '../../prototype/dates.dart';
 import '../../prototype/platform.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
@@ -33,14 +32,14 @@ Future<T?> strandSheet<T>(BuildContext context, Widget child) {
   );
 }
 
-/// What was written, and its day if it has one.
-typedef _Capture = ({String text, DateTime? day});
+typedef _Capture = ({String text, When when});
 
 Future<void> showStrandCapture(BuildContext context) async {
   final s = SampleScope.of(context);
   final kept = await strandSheet<_Capture>(context, const _CaptureSheet());
   if (kept == null || kept.text.isEmpty || !context.mounted) return;
-  s.capture(kept.text, day: kept.day);
+  final (:day, :time, :remind, someday: _) = kept.when;
+  s.capture(kept.text, day: day, time: time, remind: remind);
   // Sighted users see the bottom piece answer; a toast would only cover it.
   if (s.busy) announceKept(context, context.tr(s.nextStep));
 }
@@ -54,129 +53,97 @@ class _CaptureSheet extends StatefulWidget {
 
 class _CaptureSheetState extends State<_CaptureSheet> {
   final field = TextEditingController();
-
-  /// Null leaves it with the ideas.
-  DateTime? _day;
-  bool _month = false;
-
-  void _pick(DateTime? day) => setState(() {
-    _day = day;
-    _month = false;
-  });
-
-  /// The keyboard makes way for the month.
-  void _openMonth() {
-    FocusScope.of(context).unfocus();
-    setState(() => _month = true);
-  }
+  final writing = FocusNode();
+  When _when = noDay;
 
   @override
   void dispose() {
     field.dispose();
+    writing.dispose();
     super.dispose();
   }
 
   void save() =>
-      Navigator.of(context).pop((text: field.text.trim(), day: _day));
+      Navigator.of(context).pop((text: field.text.trim(), when: _when));
 
   @override
   Widget build(BuildContext context) {
     final c = StrandColors.of(context);
     final s = SampleScope.of(context);
     final media = MediaQuery.of(context);
-    final other = _day != null && _day != today && _day != tomorrow;
     return Padding(
       padding: EdgeInsets.only(
         bottom: math.max(media.viewInsets.bottom, media.viewPadding.bottom),
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // The step stays in sight while something else is written down.
-            CustomPaint(
-              painter: _RowThread(c),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(hang, 18, edge, 14),
-                child: Text(
-                  s.busy ? context.tr(s.nextStep) : '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: strandType(16, weight: 560, color: c.thread),
-                ),
-              ),
-            ),
-            CustomPaint(
-              painter: _ForkPainter(c),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(hang + 6, 8, edge, 8),
-                child: TextField(
-                  controller: field,
-                  autofocus: true,
-                  minLines: 1,
-                  maxLines: 4,
-                  textCapitalization: TextCapitalization.sentences,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => save(),
-                  style: strandType(22, weight: 520, height: 1.3, color: c.ink),
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    hintText: context.tr('What crossed your mind?'),
-                    hintStyle: strandType(
-                      22,
-                      weight: 420,
-                      height: 1.3,
-                      color: c.quiet,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(edge, 10, edge, 0),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  StrandChoice(
-                    context.tr('Ideas'),
-                    on: _day == null,
-                    onTap: () => _pick(null),
-                  ),
-                  for (final (name, day) in [
-                    ('Today', today),
-                    ('Tomorrow', tomorrow),
-                  ])
-                    StrandChoice(
-                      context.tr(name),
-                      on: _day == day,
-                      onTap: () => _pick(day),
+                  // The step stays in sight while something else is written down.
+                  CustomPaint(
+                    painter: _RowThread(c),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(hang, 18, edge, 14),
+                      child: Text(
+                        s.busy ? context.tr(s.nextStep) : '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: strandType(16, weight: 560, color: c.thread),
+                      ),
                     ),
-                  StrandChoice(
-                    other ? context.day(_day!) : context.tr('Another day'),
-                    on: other,
-                    onTap: _openMonth,
+                  ),
+                  CustomPaint(
+                    painter: _ForkPainter(c),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(hang + 6, 8, edge, 8),
+                      child: TextField(
+                        controller: field,
+                        focusNode: writing,
+                        autofocus: true,
+                        minLines: 1,
+                        maxLines: 4,
+                        textCapitalization: TextCapitalization.sentences,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => save(),
+                        style: strandType(
+                          22,
+                          weight: 520,
+                          height: 1.3,
+                          color: c.ink,
+                        ),
+                        decoration: InputDecoration(
+                          border: InputBorder.none,
+                          hintText: context.tr('What crossed your mind?'),
+                          hintStyle: strandType(
+                            22,
+                            weight: 420,
+                            height: 1.3,
+                            color: c.quiet,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  StrandWhen(
+                    _when,
+                    writing: writing,
+                    onChanged: (when) => setState(() => _when = when),
                   ),
                 ],
               ),
             ),
-            AnimatedSize(
-              duration: motion(context, Motion.resize),
-              curve: Motion.ease,
-              alignment: Alignment.topCenter,
-              child: _month
-                  ? Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                      child: StrandMonth(selected: _day, onPick: _pick),
-                    )
-                  : const SizedBox(width: double.infinity),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(edge, 14, edge, 14),
-              child: StrandButton(label: context.tr('Keep it'), onTap: save),
-            ),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(edge, 10, edge, 14),
+            child: StrandButton(label: context.tr('Keep it'), onTap: save),
+          ),
+        ],
       ),
     );
   }

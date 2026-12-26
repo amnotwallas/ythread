@@ -57,9 +57,10 @@ Today answers one question: what do I do now? It shows the step, its note and a 
 
 ## Writing something down
 
-The plus opens one line to write on. It goes to Ideas unless Today, Tomorrow or another day is chosen, so nothing has to be decided to keep it.
+The plus is where anything starts: one line to write on, with its day, hour and reminder below. It goes to Ideas unless a day is chosen, so nothing has to be decided to keep it.
 
-- Another day shows the month in the same sheet, in the place of the keyboard.
+- The day, hour and reminder are the same controls as in a task.
+- The month and the hours take turns with the keyboard, in the same sheet.
 - The step in progress stays in sight above the line.
 
 ## Task
@@ -73,7 +74,7 @@ One screen for everything about a task: its name, day, note and steps.
 - The bottom has the main action, "Already done" and "Delete". They make way for the keyboard.
 - A deleted task keeps its row, with a way to undo it, until the next visit. The rest of the list does not move.
 
-The day, the hour and the reminder are in one sheet. The hour takes the place of the month instead of opening on top. An hour without a day means today, and a reminder without an hour comes at nine. Someday has neither.
+The day, the hour and the reminder are in one sheet. The hour takes the place of the month instead of opening on top. An hour without a day means today, and a reminder without an hour comes at nine, or at the next hour if it is for today. Someday has neither.
 
 ## Agenda
 

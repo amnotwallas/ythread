@@ -143,6 +143,60 @@ void main() {
     expect(_item(t, 'See the exhibition').day, DateTime(2026, 12, 30));
   });
 
+  testWidgets('an hour and a reminder can be set while writing', (t) async {
+    await _open(t, '/today');
+    Future<void> tap(Finder what) async {
+      await t.tap(what);
+      await t.pumpAndSettle();
+    }
+
+    bool on(String choice) =>
+        t.widget<StrandChoice>(find.widgetWithText(StrandChoice, choice)).on;
+
+    await tap(find.bySemanticsLabel('Write something down'));
+    await t.enterText(find.byType(TextField), 'Call the dentist');
+    // A reminder needs a day and an hour that is still to come.
+    await tap(find.text('Remind me'));
+    expect(on('Today'), isTrue);
+    expect(find.text('5:00 PM').hitTestable(), findsOneWidget);
+    await tap(find.widgetWithText(StrandChoice, 'Ideas'));
+    expect(find.text('No time'), findsOneWidget);
+    await tap(find.widgetWithText(StrandChoice, 'Tomorrow'));
+    await tap(find.text('Remind me'));
+    expect(find.text('9:00 AM'), findsOneWidget);
+
+    // The hours and the keyboard take turns.
+    expect(t.testTextInput.isVisible, isTrue);
+    await tap(find.text('Time'));
+    expect(find.byType(CupertinoDatePicker), findsOneWidget);
+    expect(t.testTextInput.isVisible, isFalse);
+    await tap(find.byType(TextField));
+    expect(find.byType(CupertinoDatePicker), findsNothing);
+    expect(t.testTextInput.isVisible, isTrue);
+
+    await tap(find.text('Keep it'));
+    final item = _item(t, 'Call the dentist');
+    expect(item.day, tomorrow);
+    expect(item.time, const TimeOfDay(hour: 9, minute: 0));
+    expect(_state(t).coming, contains(item));
+  });
+
+  testWidgets('writing fits above the keyboard on a small screen', (t) async {
+    await _open(t, '/today', size: const Size(360, 640));
+    t.view.viewInsets = FakeViewPadding(bottom: 280 * t.view.devicePixelRatio);
+    addTearDown(t.view.resetViewInsets);
+    await t.tap(find.bySemanticsLabel('Write something down'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    for (final what in [find.byType(TextField), find.text('Keep it')]) {
+      expect(what.hitTestable(), findsOneWidget);
+      expect(t.getRect(what).bottom, lessThanOrEqualTo(360));
+    }
+    await t.ensureVisible(find.text('Remind me'));
+    await t.pumpAndSettle();
+    expect(find.text('Remind me').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('tap targets are large enough and labelled', (t) async {
     final handle = t.ensureSemantics();
     for (final route in [
