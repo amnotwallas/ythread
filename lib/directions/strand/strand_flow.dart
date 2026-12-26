@@ -6,6 +6,7 @@ import '../../prototype/motion.dart';
 import '../../prototype/announce.dart';
 import '../../prototype/platform.dart';
 import '../../prototype/sample_state.dart';
+import '../../prototype/strings.dart';
 import 'strand_style.dart';
 
 enum StrandOpen { none, capture, unstuck }
@@ -73,13 +74,13 @@ class _StrandFocusState extends State<StrandFocus>
                       children: [
                         Expanded(
                           child: Text(
-                            s.taskTitle,
+                            context.tr(s.taskTitle),
                             style: strandType(17, weight: 600, color: c.thread),
                           ),
                         ),
                         StrandIconButton(
                           icon: PIcon.collapse(context),
-                          label: 'Back to Today',
+                          label: context.tr('Back to Today'),
                           onTap: () => Navigator.of(context).maybePop(),
                         ),
                       ],
@@ -96,9 +97,11 @@ class _StrandFocusState extends State<StrandFocus>
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               TextSwap(
-                                s.finished
-                                    ? 'That was the last step.'
-                                    : s.nextStep,
+                                context.tr(
+                                  s.finished
+                                      ? 'That was the last step.'
+                                      : s.nextStep,
+                                ),
                                 style: strandType(
                                   36,
                                   weight: 640,
@@ -107,12 +110,15 @@ class _StrandFocusState extends State<StrandFocus>
                                 ),
                               ),
                               const SizedBox(height: 18),
-                              Text(
-                                s.finished
-                                    ? 'Nothing else is waiting on this task.'
-                                    : s.note,
-                                style: strandType(17, color: c.quiet),
-                              ),
+                              if (s.finished || s.note.isNotEmpty)
+                                Text(
+                                  context.tr(
+                                    s.finished
+                                        ? 'Nothing else is waiting on this task.'
+                                        : s.note,
+                                  ),
+                                  style: strandType(17, color: c.quiet),
+                                ),
                             ],
                           ),
                         ),
@@ -128,8 +134,10 @@ class _StrandFocusState extends State<StrandFocus>
                       padding: const EdgeInsets.fromLTRB(hang + 6, 0, edge, 20),
                       child: Text(
                         s.keptNow == 1
-                            ? '1 thought kept for later'
-                            : '${s.keptNow} thoughts kept for later',
+                            ? context.tr('1 thought kept for later')
+                            : context.tr('{0} thoughts kept for later', [
+                                s.keptNow,
+                              ]),
                         style: strandType(16, weight: 520, color: c.branch),
                       ),
                     ),
@@ -142,7 +150,7 @@ class _StrandFocusState extends State<StrandFocus>
             child: Column(
               children: [
                 StrandButton(
-                  label: s.finished ? 'Finish task' : 'Step done',
+                  label: context.tr(s.finished ? 'Finish task' : 'Step done'),
                   icon: PIcon.check(context),
                   onTap: () {
                     if (s.finished) {
@@ -160,7 +168,7 @@ class _StrandFocusState extends State<StrandFocus>
                   children: [
                     Flexible(
                       child: StrandTextButton(
-                        label: 'Pause',
+                        label: context.tr('Pause'),
                         onTap: () {
                           s.pause();
                           Navigator.of(context).maybePop();
@@ -169,13 +177,13 @@ class _StrandFocusState extends State<StrandFocus>
                     ),
                     Flexible(
                       child: StrandTextButton(
-                        label: 'I’m stuck',
+                        label: context.tr('I’m stuck'),
                         onTap: () => showStrandUnstuck(context),
                       ),
                     ),
                     Flexible(
                       child: StrandTextButton(
-                        label: 'Capture',
+                        label: context.tr('Capture'),
                         color: c.branch,
                         onTap: () => showStrandCapture(context),
                       ),
@@ -227,7 +235,7 @@ class _PluckPainter extends CustomPainter {
   bool shouldRepaint(_PluckPainter o) => o.color != color || o.top != top;
 }
 
-Future<T?> _sheet<T>(BuildContext context, Widget child) {
+Future<T?> strandSheet<T>(BuildContext context, Widget child) {
   final c = StrandColors.of(context);
   return showModalBottomSheet<T>(
     context: context,
@@ -250,11 +258,11 @@ Future<T?> _sheet<T>(BuildContext context, Widget child) {
 
 Future<void> showStrandCapture(BuildContext context) async {
   final s = SampleScope.of(context);
-  final text = await _sheet<String>(context, const _CaptureSheet());
+  final text = await strandSheet<String>(context, const _CaptureSheet());
   if (text == null || text.trim().isEmpty || !context.mounted) return;
   s.capture(text.trim());
   // Sighted users see the new branch; a toast would only cover the main action.
-  announceKept(context, s.nextStep);
+  announceKept(context, context.tr(s.nextStep));
 }
 
 class _CaptureSheet extends StatefulWidget {
@@ -294,7 +302,7 @@ class _CaptureSheetState extends State<_CaptureSheet> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(hang, 18, edge, 14),
                 child: Text(
-                  s.nextStep,
+                  context.tr(s.nextStep),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: strandType(16, weight: 560, color: c.thread),
@@ -316,7 +324,7 @@ class _CaptureSheetState extends State<_CaptureSheet> {
                   style: strandType(22, weight: 520, height: 1.3, color: c.ink),
                   decoration: InputDecoration(
                     border: InputBorder.none,
-                    hintText: 'What crossed your mind?',
+                    hintText: context.tr('What crossed your mind?'),
                     hintStyle: strandType(
                       22,
                       weight: 420,
@@ -335,7 +343,7 @@ class _CaptureSheetState extends State<_CaptureSheet> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Goes to your inbox',
+                        context.tr('Goes to your inbox'),
                         style: strandType(15, color: c.quiet),
                       ),
                     ),
@@ -351,7 +359,7 @@ class _CaptureSheetState extends State<_CaptureSheet> {
                           ),
                           textStyle: strandType(17, weight: 640, height: 1.2),
                         ),
-                        child: const Text('Keep it'),
+                        child: Text(context.tr('Keep it')),
                       ),
                     ),
                   ],
@@ -409,7 +417,7 @@ class _ForkPainter extends CustomPainter {
 
 Future<void> showStrandUnstuck(BuildContext context) async {
   final s = SampleScope.of(context);
-  final step = await _sheet<String>(context, const _UnstuckSheet());
+  final step = await strandSheet<String>(context, const _UnstuckSheet());
   if (step != null) s.update(() => s.smallerStep = step);
 }
 
@@ -433,12 +441,14 @@ class _UnstuckSheet extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Try something smaller',
+                  context.tr('Try something smaller'),
                   style: strandType(24, weight: 640, height: 1.25),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Pick one. The original step stays right behind it.',
+                  context.tr(
+                    'Pick one. The original step stays right behind it.',
+                  ),
                   style: strandType(16.5, color: c.quiet),
                 ),
               ],
@@ -452,7 +462,7 @@ class _UnstuckSheet extends StatelessWidget {
                 knotY: 28,
                 padding: const EdgeInsets.fromLTRB(hang, 16, edge, 16),
                 child: Text(
-                  step,
+                  context.tr(step),
                   style: strandType(18, weight: 520, height: 1.35),
                 ),
               ),
@@ -463,7 +473,7 @@ class _UnstuckSheet extends StatelessWidget {
             child: Align(
               alignment: Alignment.centerLeft,
               child: StrandTextButton(
-                label: 'Edit these suggestions',
+                label: context.tr('Edit these suggestions'),
                 color: c.quiet,
                 align: Alignment.centerLeft,
                 onTap: () => Navigator.of(context).pop(),
@@ -507,7 +517,7 @@ class StrandResume extends StatelessWidget {
                             28,
                           ),
                           child: Text(
-                            s.taskTitle,
+                            context.tr(s.taskTitle),
                             style: strandType(17, weight: 600, color: c.thread),
                           ),
                         ),
@@ -519,11 +529,11 @@ class StrandResume extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                s.steps.first.text,
+                                context.tr(s.steps.first.text),
                                 style: strandType(17, color: c.quiet),
                               ),
                               Text(
-                                'The last thing you finished',
+                                context.tr('The last thing you finished'),
                                 style: strandType(15, color: c.quiet),
                               ),
                             ],
@@ -541,7 +551,7 @@ class StrandResume extends StatelessWidget {
                               child: Align(
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  'Paused yesterday\nat 18:40',
+                                  context.tr('Paused yesterday\nat 18:40'),
                                   style: strandType(16.5, weight: 520),
                                 ),
                               ),
@@ -560,7 +570,7 @@ class StrandResume extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'You were about to',
+                                context.tr('You were about to'),
                                 style: strandType(
                                   17,
                                   weight: 520,
@@ -569,7 +579,7 @@ class StrandResume extends StatelessWidget {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                s.nextStep,
+                                context.tr(s.nextStep),
                                 style: strandType(
                                   31,
                                   weight: 640,
@@ -577,11 +587,16 @@ class StrandResume extends StatelessWidget {
                                   spacing: -.2,
                                 ),
                               ),
-                              const SizedBox(height: 14),
-                              Text(
-                                'Your note: ${s.note}',
-                                style: strandType(17, color: c.quiet),
-                              ),
+                              if (s.note.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 14),
+                                  child: Text(
+                                    context.tr('Your note: {0}', [
+                                      context.tr(s.note),
+                                    ]),
+                                    style: strandType(17, color: c.quiet),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -603,7 +618,7 @@ class StrandResume extends StatelessWidget {
             child: Column(
               children: [
                 StrandButton(
-                  label: 'Pick it up here',
+                  label: context.tr('Pick it up here'),
                   icon: PIcon.play(context),
                   onTap: () {
                     s.start();
@@ -620,13 +635,13 @@ class StrandResume extends StatelessWidget {
                   children: [
                     Flexible(
                       child: StrandTextButton(
-                        label: 'Make it smaller',
+                        label: context.tr('Make it smaller'),
                         onTap: () => showStrandUnstuck(context),
                       ),
                     ),
                     Flexible(
                       child: StrandTextButton(
-                        label: 'Not this one now',
+                        label: context.tr('Not this one now'),
                         color: c.quiet,
                         onTap: () =>
                             Navigator.of(context).pushNamed('/a/today'),
@@ -736,7 +751,7 @@ class _StrandOverwhelmedState extends State<StrandOverwhelmed>
               padding: const EdgeInsets.only(right: 8),
               child: StrandIconButton(
                 icon: PIcon.close(context),
-                label: 'Close',
+                label: context.tr('Close'),
                 onTap: () => Navigator.of(context).maybePop(),
               ),
             ),
@@ -744,7 +759,9 @@ class _StrandOverwhelmedState extends State<StrandOverwhelmed>
           Expanded(
             flex: 5,
             child: Semantics(
-              label: '${s.agenda.length} pending tasks, set aside for now',
+              label: context.tr('{0} pending tasks, set aside for now', [
+                s.agenda.length,
+              ]),
               child: CustomPaint(painter: _TanglePainter(c, pull)),
             ),
           ),
@@ -758,12 +775,12 @@ class _StrandOverwhelmedState extends State<StrandOverwhelmed>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Leave the rest where it is. Only this:',
+                      context.tr('Leave the rest where it is. Only this:'),
                       style: strandType(17, color: c.quiet),
                     ),
                     const SizedBox(height: 8),
                     TextSwap(
-                      title,
+                      context.tr(title),
                       style: strandType(
                         31,
                         weight: 640,
@@ -772,7 +789,10 @@ class _StrandOverwhelmedState extends State<StrandOverwhelmed>
                       ),
                     ),
                     const SizedBox(height: 10),
-                    TextSwap(why, style: strandType(17, color: c.quiet)),
+                    TextSwap(
+                      context.tr(why),
+                      style: strandType(17, color: c.quiet),
+                    ),
                   ],
                 ),
               ),
@@ -783,13 +803,13 @@ class _StrandOverwhelmedState extends State<StrandOverwhelmed>
             child: Column(
               children: [
                 StrandButton(
-                  label: 'Start with this',
+                  label: context.tr('Start with this'),
                   icon: PIcon.play(context),
                   onTap: () => Navigator.of(context).maybePop(),
                 ),
                 const SizedBox(height: 6),
                 StrandTextButton(
-                  label: 'Show me a different one',
+                  label: context.tr('Show me a different one'),
                   onTap: () {
                     s.update(() => s.pickIndex++);
                     if (!reduceMotion(context)) pull.forward(from: .35);

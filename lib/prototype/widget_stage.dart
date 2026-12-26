@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'platform.dart';
+import 'strings.dart';
 
 /// A plain stand-in for a home screen, used to judge widget designs in place.
 /// The product will ship native Glance/RemoteViews and WidgetKit versions.
@@ -66,7 +67,7 @@ class WidgetStage extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'Small',
+                        context.tr('Small'),
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 14, color: caption),
                       ),
@@ -74,7 +75,7 @@ class WidgetStage extends StatelessWidget {
                     const SizedBox(width: 18),
                     Expanded(
                       child: Text(
-                        'Step hidden',
+                        context.tr('Step hidden'),
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 14, color: caption),
                       ),

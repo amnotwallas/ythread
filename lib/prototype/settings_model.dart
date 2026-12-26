@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'sample_state.dart';
+import 'strings.dart';
 
 /// Shared settings content, so both directions are compared on form alone.
 sealed class SettingRow {
@@ -12,6 +13,11 @@ sealed class SettingRow {
 class ValueSetting extends SettingRow {
   const ValueSetting(super.title, this.value, [super.detail]);
   final String value;
+}
+
+/// Opens the language choice in Strand.
+class LanguageSetting extends ValueSetting {
+  const LanguageSetting(super.title, super.value);
 }
 
 class SwitchSetting extends SettingRow {
@@ -33,7 +39,10 @@ List<(String, List<SettingRow>)> settingsFor(SampleState s) => [
     'Look',
     [
       const ThemeSetting('Appearance'),
-      const ValueSetting('Language', 'Same as device'),
+      LanguageSetting(
+        'Language',
+        languages[s.locale?.languageCode] ?? 'Same as device',
+      ),
     ],
   ),
   (

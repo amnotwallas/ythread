@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'directions/block/block.dart';
 import 'directions/strand/strand.dart';
 import 'prototype/platform.dart';
 import 'prototype/review_home.dart';
 import 'prototype/sample_state.dart';
+import 'prototype/strings.dart';
 
 /// Hosts both design directions. Screens are addressable as `/a/today`,
-/// `/b/focus` and so on, so each can be opened directly for review.
+/// `/b/focus` and so on, so each can be opened directly. `/` opens the chosen
+/// direction as on a first launch, and `/review` lists every screen.
 class PrototypeApp extends StatefulWidget {
   const PrototypeApp({super.key, this.initialRoute});
   final String? initialRoute;
@@ -21,13 +24,22 @@ class _PrototypeAppState extends State<PrototypeApp> {
 
   Route<void> _route(RouteSettings settings) {
     final parts = Uri.parse(settings.name ?? '/').pathSegments;
-    final direction = parts.isEmpty ? '' : parts.first;
-    final screen = parts.length > 1 ? parts[1] : 'today';
+    final direction = parts.isEmpty ? 'a' : parts.first;
+    final screen = parts.isEmpty
+        ? 'first-launch'
+        : parts.length > 1
+        ? parts[1]
+        : 'today';
     return MaterialPageRoute<void>(
       settings: settings,
-      builder: (_) => switch (direction) {
+      builder: (context) => switch (direction) {
         'a' => StrandTheme(child: strandScreen(screen)),
-        'b' => BlockTheme(child: blockScreen(screen)),
+        // Only the chosen direction is translated.
+        'b' => Localizations.override(
+          context: context,
+          locale: const Locale('en'),
+          child: BlockTheme(child: blockScreen(screen)),
+        ),
         _ => const ReviewHome(),
       },
     );
@@ -56,6 +68,9 @@ class _PrototypeAppState extends State<PrototypeApp> {
         child: MaterialApp(
           title: 'yThread',
           debugShowCheckedModeBanner: false,
+          locale: state.locale,
+          supportedLocales: [for (final l in languages.keys) Locale(l)],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           themeMode: state.themeMode,
           theme: ThemeData(useMaterial3: true, fontFamily: 'AtkinsonNext'),
           darkTheme: ThemeData(

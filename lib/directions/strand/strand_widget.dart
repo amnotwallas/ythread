@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../prototype/platform.dart';
 import '../../prototype/sample_state.dart';
+import '../../prototype/strings.dart';
 import '../../prototype/widget_stage.dart';
 import '../../prototype/y_mark.dart';
 import 'strand_style.dart';
@@ -22,11 +23,14 @@ class StrandWidgetPreview extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _Task(
-              s.taskTitle,
-              'Step ${s.currentIndex + 1} of ${s.steps.length}',
+              context.tr(s.taskTitle),
+              context.tr('Step {0} of {1}', [
+                s.currentIndex + 1,
+                s.steps.length,
+              ]),
             ),
             const SizedBox(height: 4),
-            Expanded(child: _Step(s.nextStep, 23, 2)),
+            Expanded(child: _Step(context.tr(s.nextStep), 23, 2)),
             const Row(
               children: [
                 Expanded(child: _Resume()),
@@ -41,17 +45,19 @@ class StrandWidgetPreview extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: _Step(s.nextStep, 18.5, 3)),
+            Expanded(child: _Step(context.tr(s.nextStep), 18.5, 3)),
             const _Resume(),
           ],
         ),
       ),
-      hidden: const _Surface(
+      hidden: _Surface(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: _Step('Your next step is ready', 18.5, 3)),
-            _Resume(),
+            Expanded(
+              child: _Step(context.tr('Your next step is ready'), 18.5, 3),
+            ),
+            const _Resume(),
           ],
         ),
       ),
@@ -135,7 +141,7 @@ class _Resume extends StatelessWidget {
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              'Resume',
+              context.tr('Resume'),
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.fade,

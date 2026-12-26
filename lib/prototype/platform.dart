@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import 'strings.dart';
+
 bool isIOS(BuildContext context) =>
     Theme.of(context).platform == TargetPlatform.iOS;
 
@@ -33,6 +35,8 @@ abstract final class PIcon {
   static IconData collapse(BuildContext c) => isIOS(c)
       ? CupertinoIcons.chevron_down
       : Icons.keyboard_arrow_down_rounded;
+  static IconData language(BuildContext c) =>
+      isIOS(c) ? CupertinoIcons.globe : Icons.language_rounded;
   static IconData close(BuildContext c) =>
       isIOS(c) ? CupertinoIcons.xmark : Icons.close_rounded;
 }
@@ -71,10 +75,18 @@ class PlatformNav extends StatelessWidget {
     final ios = isIOS(context);
     final count = _Inbox.countOf(context);
     final items = [
-      NavItem('Today', PIcon.today(context), PIcon.today(context, on: true)),
-      NavItem('Agenda', PIcon.agenda(context), PIcon.agenda(context, on: true)),
       NavItem(
-        'Inbox',
+        context.tr('Today'),
+        PIcon.today(context),
+        PIcon.today(context, on: true),
+      ),
+      NavItem(
+        context.tr('Agenda'),
+        PIcon.agenda(context),
+        PIcon.agenda(context, on: true),
+      ),
+      NavItem(
+        context.tr('Inbox'),
         PIcon.inbox(context),
         PIcon.inbox(context, on: true),
         badge: count,

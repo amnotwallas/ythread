@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../prototype/platform.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/settings_model.dart';
+import '../../prototype/strings.dart';
+import 'strand_language.dart';
 import 'strand_shell.dart';
 import 'strand_style.dart';
 
@@ -18,11 +20,17 @@ class StrandSettings extends StatelessWidget {
       final label = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(r.title, style: strandType(17.5, weight: 480, height: 1.3)),
+          Text(
+            context.tr(r.title),
+            style: strandType(17.5, weight: 480, height: 1.3),
+          ),
           if (r.detail != null)
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Text(r.detail!, style: strandType(15, color: c.quiet)),
+              child: Text(
+                context.tr(r.detail!),
+                style: strandType(15, color: c.quiet),
+              ),
             ),
         ],
       );
@@ -52,7 +60,10 @@ class StrandSettings extends StatelessWidget {
                   ),
                   segments: [
                     for (final e in themeLabels.entries)
-                      ButtonSegment(value: e.key, label: Text(e.value)),
+                      ButtonSegment(
+                        value: e.key,
+                        label: Text(context.tr(e.value)),
+                      ),
                   ],
                   selected: {s.themeMode},
                   onSelectionChanged: (v) =>
@@ -63,7 +74,9 @@ class StrandSettings extends StatelessWidget {
           ),
         ),
         ValueSetting(:final value) => InkWell(
-          onTap: () {},
+          onTap: r is LanguageSetting
+              ? () => showStrandLanguage(context)
+              : () {},
           child: Padding(
             padding: pad,
             child: Wrap(
@@ -73,7 +86,7 @@ class StrandSettings extends StatelessWidget {
               children: [
                 label,
                 Text(
-                  value,
+                  languages.containsValue(value) ? value : context.tr(value),
                   style: strandType(17, color: c.quiet, height: 1.35),
                 ),
               ],
@@ -102,7 +115,9 @@ class StrandSettings extends StatelessWidget {
           ),
         ),
         ActionSetting() => InkWell(
-          onTap: () {},
+          onTap: r.title == 'All screens'
+              ? () => Navigator.of(context).pushNamed('/review')
+              : () {},
           child: Padding(
             padding: pad,
             child: Row(
@@ -120,19 +135,30 @@ class StrandSettings extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: c.ground,
         surfaceTintColor: Colors.transparent,
-        title: Text('Settings', style: strandType(19, weight: 640)),
+        title: Text(context.tr('Settings'), style: strandType(19, weight: 640)),
       ),
       bottomNavigationBar: const NowStrip(bottomInset: true),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
-          for (final (title, rows) in settingsFor(s)) ...[
+          for (final (title, rows) in [
+            ...settingsFor(s),
+            (
+              'Prototype',
+              const [
+                ActionSetting(
+                  'All screens',
+                  'For design review. Not part of the app.',
+                ),
+              ],
+            ),
+          ]) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(hang, 22, edge, 4),
               child: Semantics(
                 header: true,
                 child: Text(
-                  title,
+                  context.tr(title),
                   style: strandType(16, weight: 640, color: c.thread),
                 ),
               ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../prototype/motion.dart';
 import '../../prototype/platform.dart';
 import '../../prototype/sample_state.dart';
+import '../../prototype/strings.dart';
 import 'strand_flow.dart';
 import 'strand_settings.dart';
 import 'strand_style.dart';
@@ -84,14 +85,16 @@ class NowStrip extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(hang, 12, 12, 12),
                     child: Semantics(
                       button: true,
-                      label: 'Current step: ${s.nextStep}. Open focus.',
+                      label: context.tr('Current step: {0}. Open focus.', [
+                        context.tr(s.nextStep),
+                      ]),
                       excludeSemantics: true,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            s.running ? 'Now' : 'Paused',
+                            context.tr(s.running ? 'Now' : 'Paused'),
                             style: strandType(
                               14,
                               weight: 560,
@@ -101,7 +104,7 @@ class NowStrip extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            s.nextStep,
+                            context.tr(s.nextStep),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: strandType(16.5, weight: 600, height: 1.25),
@@ -140,10 +143,12 @@ class _Header extends StatelessWidget {
     ),
     child: Row(
       children: [
-        Expanded(child: Text(title, style: strandType(17, weight: 560))),
+        Expanded(
+          child: Text(context.tr(title), style: strandType(17, weight: 560)),
+        ),
         StrandIconButton(
           icon: PIcon.settings(context),
-          label: 'Settings',
+          label: context.tr('Settings'),
           onTap: () => strandPush(context, const StrandSettings()),
         ),
       ],
@@ -178,7 +183,7 @@ class _Today extends StatelessWidget {
                           knotY: 14,
                           padding: const EdgeInsets.fromLTRB(hang, 2, edge, 16),
                           child: Text(
-                            step.text,
+                            context.tr(step.text),
                             style: strandType(17, color: c.quiet),
                           ),
                         ),
@@ -189,7 +194,7 @@ class _Today extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              s.taskTitle,
+                              context.tr(s.taskTitle),
                               style: strandType(
                                 17,
                                 weight: 600,
@@ -198,7 +203,7 @@ class _Today extends StatelessWidget {
                             ),
                             const SizedBox(height: 6),
                             TextSwap(
-                              s.nextStep,
+                              context.tr(s.nextStep),
                               style: strandType(
                                 31,
                                 weight: 640,
@@ -222,7 +227,7 @@ class _Today extends StatelessWidget {
                             10,
                           ),
                           child: Text(
-                            step.text,
+                            context.tr(step.text),
                             style: strandType(17, color: c.quiet),
                           ),
                         ),
@@ -245,7 +250,7 @@ class _Today extends StatelessWidget {
             children: [
               Expanded(
                 child: StrandButton(
-                  label: s.running ? 'Keep going' : 'Resume',
+                  label: context.tr(s.running ? 'Keep going' : 'Resume'),
                   icon: PIcon.play(context),
                   onTap: () {
                     s.start();
@@ -261,7 +266,7 @@ class _Today extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: StrandTextButton(
-            label: 'Too much right now?',
+            label: context.tr('Too much right now?'),
             color: c.quiet,
             onTap: () => strandPush(context, const StrandOverwhelmed()),
           ),
@@ -285,14 +290,18 @@ class _Agenda extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(hang, 24, edge, 6),
       child: Semantics(
         header: true,
-        child: Text(text, style: strandType(22, weight: 640)),
+        child: Text(context.tr(text), style: strandType(22, weight: 640)),
       ),
     );
 
     Widget row(AgendaItem item, Strand strand) {
+      final parts = [
+        for (final p in [item.when, item.detail])
+          if (p != null) context.tr(p),
+        if (item.important) context.tr('Important'),
+      ];
       final meta = [
-        ?item.when,
-        ?(item.when == null ? item.detailLine : item.detailLine?.toLowerCase()),
+        for (final (i, p) in parts.indexed) i == 0 ? p : p.toLowerCase(),
       ].join(', ');
       final line = item.active || item.done ? Strand.done : strand;
       return Semantics(
@@ -311,7 +320,7 @@ class _Agenda extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item.title,
+                  context.tr(item.title),
                   style:
                       strandType(
                         18,
@@ -409,9 +418,11 @@ class _InboxState extends State<_Inbox> {
                       OnThread(
                         padding: const EdgeInsets.fromLTRB(hang, 18, edge, 18),
                         child: Text(
-                          s.captures.isEmpty
-                              ? 'Nothing waiting. Thoughts you capture branch off here.'
-                              : 'Thoughts you set aside. Sort them whenever you like.',
+                          context.tr(
+                            s.captures.isEmpty
+                                ? 'Nothing waiting. Thoughts you capture branch off here.'
+                                : 'Thoughts you set aside. Sort them whenever you like.',
+                          ),
                           style: strandType(17, color: c.quiet),
                         ),
                       ),
@@ -433,7 +444,7 @@ class _InboxState extends State<_Inbox> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    item.text,
+                                    context.tr(item.text),
                                     style: strandType(
                                       18,
                                       weight: 520,
@@ -441,7 +452,7 @@ class _InboxState extends State<_Inbox> {
                                     ),
                                   ),
                                   Text(
-                                    item.when,
+                                    context.tr(item.when),
                                     style: strandType(15, color: c.quiet),
                                   ),
                                   AnimatedSize(
@@ -454,7 +465,9 @@ class _InboxState extends State<_Inbox> {
                                             spacing: 20,
                                             children: [
                                               StrandTextButton(
-                                                label: 'Make it a task',
+                                                label: context.tr(
+                                                  'Make it a task',
+                                                ),
                                                 align: Alignment.centerLeft,
                                                 color: c.thread,
                                                 onTap: () => settle(
@@ -463,14 +476,16 @@ class _InboxState extends State<_Inbox> {
                                                 ),
                                               ),
                                               StrandTextButton(
-                                                label: 'Add as a step',
+                                                label: context.tr(
+                                                  'Add as a step',
+                                                ),
                                                 align: Alignment.centerLeft,
                                                 color: c.thread,
                                                 onTap: () =>
                                                     settle(item, toTask: true),
                                               ),
                                               StrandTextButton(
-                                                label: 'Let it go',
+                                                label: context.tr('Let it go'),
                                                 align: Alignment.centerLeft,
                                                 color: c.quiet,
                                                 onTap: () => settle(item),

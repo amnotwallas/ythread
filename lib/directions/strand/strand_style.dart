@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../prototype/motion.dart';
 import '../../prototype/platform.dart';
+import '../../prototype/strings.dart';
 import '../../prototype/y_mark.dart';
 
 /// Direction A. The thread is the interface: a single line at a fixed x runs
@@ -411,7 +412,7 @@ class StrandCaptureButton extends StatelessWidget {
       scale: .95,
       child: Semantics(
         button: true,
-        label: 'Capture a thought',
+        label: context.tr('Capture a thought'),
         child: Material(
           color: color ?? c.wash,
           borderRadius: BorderRadius.circular(18),

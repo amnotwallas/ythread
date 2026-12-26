@@ -44,8 +44,8 @@ class Capture {
 
 class SampleState extends ChangeNotifier {
   final String date = 'Saturday 26 December';
-  final String taskTitle = 'Renew passport';
-  final String note = 'The office only takes card payments.';
+  String taskTitle = 'Renew passport';
+  String note = 'The office only takes card payments.';
 
   final List<SampleStep> steps = [
     SampleStep('Check which documents are needed', done: true),
@@ -117,6 +117,9 @@ class SampleState extends ChangeNotifier {
   ];
 
   ThemeMode themeMode = ThemeMode.system;
+
+  /// Null follows the device.
+  Locale? locale;
   bool running = false;
   bool stepOnLockScreen = false;
   bool stepOnWidget = true;
@@ -151,8 +154,29 @@ class SampleState extends ChangeNotifier {
     if (finished) running = false;
   });
 
+  /// Replaces the sample task with the step written at the end of the welcome.
+  void beginWith(String step) => update(() {
+    taskTitle = 'My first task';
+    note = '';
+    steps
+      ..clear()
+      ..add(SampleStep(step));
+    smallerSteps
+      ..clear()
+      ..addAll([
+        'Get out what you need, nothing else',
+        'Do it for two minutes, then decide',
+        'Do only the first half',
+      ]);
+    agenda
+      ..removeWhere((a) => a.active)
+      ..insert(0, AgendaItem(taskTitle, AgendaSection.today, active: true));
+    smallerStep = null;
+    running = true;
+  });
+
   void restart() => update(() {
-    for (final s in steps.skip(1)) {
+    for (final s in steps.length > 1 ? steps.skip(1) : steps) {
       s.done = false;
     }
   });
