@@ -43,6 +43,22 @@ Route<void> fadeTo(BuildContext context, Widget screen) => PageRouteBuilder(
       FadeTransition(opacity: a, child: child),
 );
 
+/// Clears the logo before Today comes in, so two snails are never seen at once.
+Route<void> _clearTo(BuildContext context, Widget screen) => PageRouteBuilder(
+  transitionDuration: motion(context, Motion.resize),
+  pageBuilder: (_, _, _) => StrandTheme(child: screen),
+  transitionsBuilder: (context, a, _, child) => FadeTransition(
+    opacity: a.drive(CurveTween(curve: const Interval(0, .4))),
+    child: ColoredBox(
+      color: StrandColors.of(context).ground,
+      child: FadeTransition(
+        opacity: a.drive(CurveTween(curve: const Interval(.4, 1))),
+        child: child,
+      ),
+    ),
+  ),
+);
+
 /// The snail wakes up. The first time it goes on to carry its name; after that
 /// it only looks out, a little faster, and Today opens.
 class StrandLoading extends StatefulWidget {
@@ -80,7 +96,7 @@ class _StrandLoadingState extends State<StrandLoading>
     if (!mounted || !widget.again) return;
     unawaited(
       Navigator.of(context)
-          .pushReplacement(fadeTo(context, const StrandShell())),
+          .pushReplacement(_clearTo(context, const StrandShell())),
     );
   }
 
