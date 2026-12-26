@@ -10,8 +10,7 @@ class ReviewHome extends StatelessWidget {
 
   static const screens = [
     ('first-launch', 'First launch'),
-    ('loading', 'Loading, first time'),
-    ('loading-again', 'Loading, after that'),
+    ('loading', 'Loading'),
     ('onboarding', 'Onboarding'),
     ('first-step', 'First step'),
     ('today', 'Today'),

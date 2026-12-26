@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +8,7 @@ import 'package:ythread/app.dart';
 import 'package:ythread/directions/strand/strand_arrive.dart';
 import 'package:ythread/directions/strand/strand_inbox.dart';
 import 'package:ythread/directions/strand/strand_live_snail.dart';
+import 'package:ythread/directions/strand/strand_opening.dart';
 import 'package:ythread/directions/strand/strand_snail_path.dart';
 import 'package:ythread/directions/strand/strand_style.dart';
 import 'package:ythread/prototype/review_home.dart';
@@ -831,9 +834,24 @@ void main() {
     expect(find.text('Skip').hitTestable(), findsOneWidget);
   });
 
-  testWidgets('later launches wake the snail and open Today', (t) async {
-    await _open(t, '/', welcomed: true);
-    expect(find.text('Resume'), findsOneWidget);
+  testWidgets('later launches show the name and open Today', (t) async {
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    for (final still in [false, true]) {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: still);
+      await t.pumpWidget(PrototypeApp(key: UniqueKey(), welcomed: true));
+      var name = 0.0;
+      for (var i = 0; i < 40; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+        for (final w in t.widgetList<CustomPaint>(find.byType(CustomPaint))) {
+          if (w.painter case final SnailPainter p) name = max(name, p.name);
+        }
+      }
+      // By then every letter has landed.
+      expect(name, greaterThan(2.6), reason: 'still: $still');
+      expect(find.text('Resume'), findsOneWidget);
+      expect(find.byType(StrandLoading), findsNothing);
+    }
   });
 
   testWidgets('the welcome counts as seen on reaching Today', (t) async {

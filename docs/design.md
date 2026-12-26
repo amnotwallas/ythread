@@ -92,7 +92,7 @@ It is drawn in two ways. Where the app introduces itself (icon, loading, welcome
 
 ## Loading
 
-The system launch screen already shows the shell, asleep, so there is no empty moment. The snail looks out and rises. On the first launch it then stretches while its name lands on its back, and the same body becomes the welcome; a tap goes straight there. After that the loading only wakes the snail, in about a second, and Today opens.
+The system launch screen already shows the shell, asleep, so there is no empty moment. The snail looks out, rises and stretches while its name lands on its back. On the first launch the same body becomes the welcome; a tap goes straight there. After that it plays a little faster, in under three seconds, and Today opens.
 
 It shows only when the app really starts. Coming back from the background returns to the same screen as it was.
 

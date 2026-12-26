@@ -59,13 +59,10 @@ Route<void> _clearTo(BuildContext context, Widget screen) => PageRouteBuilder(
   ),
 );
 
-/// The snail wakes up. The first time it goes on to carry its name; after that
-/// it only looks out, a little faster, and Today opens.
+/// Every launch after the first: the snail wakes up and carries its name, a
+/// little faster than in the welcome, and Today opens.
 class StrandLoading extends StatefulWidget {
-  const StrandLoading({super.key}) : again = false;
-  const StrandLoading.again({super.key}) : again = true;
-
-  final bool again;
+  const StrandLoading({super.key});
 
   @override
   State<StrandLoading> createState() => _StrandLoadingState();
@@ -73,10 +70,11 @@ class StrandLoading extends StatefulWidget {
 
 class _StrandLoadingState extends State<StrandLoading>
     with SingleTickerProviderStateMixin {
-  late final double _seconds = widget.again ? 1.5 : 2.7;
+  /// The last letter lands at 2.6. The rest is time to read the name.
+  static const _seconds = 3.15;
   late final _c = AnimationController(
     vsync: this,
-    duration: Duration(milliseconds: widget.again ? 1100 : 2700),
+    duration: const Duration(milliseconds: 2350),
   );
 
   @override
@@ -90,10 +88,11 @@ class _StrandLoadingState extends State<StrandLoading>
     if (!mounted) return;
     if (reduceMotion(context)) {
       _c.value = 1;
+      await Future<void>.delayed(const Duration(milliseconds: 800));
     } else {
       await _c.forward().orCancel.catchError((_) {});
     }
-    if (!mounted || !widget.again) return;
+    if (!mounted) return;
     unawaited(
       Navigator.of(context)
           .pushReplacement(_clearTo(context, const StrandShell())),
@@ -121,8 +120,8 @@ class _StrandLoadingState extends State<StrandLoading>
                 size: Size.infinite,
                 painter: SnailPainter(
                   StrandColors.of(context),
-                  stage.opening(t, name: !widget.again),
-                  name: widget.again ? 0 : t,
+                  stage.opening(t),
+                  name: t,
                 ),
               );
             },
@@ -214,11 +213,11 @@ class Stage {
   static const _asleepScale = .8;
   late final _bed = size.height / 2 + 63;
 
-  /// The snail [t] seconds after opening: asleep, looking out, rising and then,
-  /// if [name], stretching while its name lands on its back.
-  SnailPose opening(double t, {bool name = true}) {
+  /// The snail [t] seconds after opening: asleep, looking out, rising and then
+  /// stretching while its name lands on its back.
+  SnailPose opening(double t) {
     final grow = travel.transform(span(t, .85, 1.45));
-    final stretch = name ? travel.transform(span(t, 1.4, 2.05)) : 0.0;
+    final stretch = travel.transform(span(t, 1.4, 2.05));
     final shellAt = mix(Snail.shellX, SnailName.shellX, stretch);
     final width = shellAt + 95;
     final awake = mix(Snail.width * scale, 338 * f, stretch) / width;
@@ -228,10 +227,9 @@ class Stage {
               2 * travel.transform(span(t, .64, .8)) +
               travel.transform(span(t, .82, .94))
         : 0.0;
-    final atName = name
-        ? Motion.ease.transform(span(t, 1.75, 2)) -
-              travel.transform(span(t, 2.3, 2.6))
-        : 0.0;
+    final atName =
+        Motion.ease.transform(span(t, 1.75, 2)) -
+        travel.transform(span(t, 2.3, 2.6));
     return SnailPose(
       x: mix(
         size.width / 2 - Snail.asleepX * _asleepScale,
@@ -247,7 +245,7 @@ class Stage {
           .157 * around -
           .175 * math.sin(math.pi * span(t, .9, 1.5)) +
           .157 * atName,
-      swell: name ? .06 * math.sin(math.pi * span(t, 2.28, 2.55)) : 0,
+      swell: .06 * math.sin(math.pi * span(t, 2.28, 2.55)),
     );
   }
 

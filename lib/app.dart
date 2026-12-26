@@ -23,7 +23,7 @@ class _PrototypeAppState extends State<PrototypeApp> {
 
   Route<void> _route(RouteSettings settings) {
     var name = settings.name!.substring(1);
-    if (name.isEmpty) name = widget.welcomed ? 'loading-again' : 'first-launch';
+    if (name.isEmpty) name = widget.welcomed ? 'loading' : 'first-launch';
     return MaterialPageRoute<void>(
       settings: settings,
       builder: (_) => allScreens && name == 'review'

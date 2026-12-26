@@ -19,7 +19,6 @@ Widget strandScreen(String name) => switch (name) {
   'overwhelmed' => const StrandOverwhelmed(),
   'settings' => const StrandSettings(),
   'loading' => const StrandLoading(),
-  'loading-again' => const StrandLoading.again(),
   'first-launch' => const StrandWelcome(),
   'onboarding' => const StrandWelcome(page: 0),
   'onboarding-2' => const StrandWelcome(page: 1),
