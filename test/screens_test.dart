@@ -210,15 +210,20 @@ void main() {
     expect(find.text('One step at a time'), findsOneWidget);
   });
 
-  testWidgets('the bottom piece keeps its place on every screen', (t) async {
+  testWidgets('the bottom piece keeps its place, and stays out of Settings', (
+    t,
+  ) async {
     final capture = find.bySemanticsLabel('Capture a thought');
     final places = <Rect>{};
-    for (final route in ['today', 'agenda', 'inbox', 'settings']) {
+    for (final route in ['today', 'agenda', 'inbox']) {
       await _open(t, '/$route');
       places.add(t.getRect(capture.hitTestable().last));
       await t.pumpWidget(const SizedBox());
     }
     expect(places, hasLength(1));
+    await _open(t, '/settings');
+    expect(capture.hitTestable(), findsNothing);
+    expect(find.text('Paused').hitTestable(), findsNothing);
   });
 
   testWidgets('the bottom piece moves between places and opens the step', (

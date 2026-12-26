@@ -27,7 +27,7 @@ Type is Atkinson Hyperlegible Next, made for the Braille Institute to keep simil
 
 One floating piece holds the active step, the three places (Today, Agenda, Inbox) and the button that sets a thought aside.
 
-- Everything keeps its position on every screen, so capturing never needs a search. In Settings, only the step and the capture button remain.
+- Everything keeps its position in the three places, so capturing never needs a search. Settings does without the piece.
 - On Today the step is already in large type, so its row becomes the Resume button.
 - Resume stays the main action. Capture is a softer amber plus, the colour of every branch.
 - It has the same shape on Android and iOS.

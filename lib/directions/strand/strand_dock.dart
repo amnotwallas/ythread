@@ -14,17 +14,10 @@ import 'strand_style.dart';
 /// places, and a way to set a thought aside. Each keeps its position, so the
 /// hand learns it once.
 class StrandDock extends StatelessWidget {
-  const StrandDock({
-    super.key,
-    required int this.index,
-    required ValueChanged<int> this.onSelect,
-  });
+  const StrandDock({super.key, required this.index, required this.onSelect});
 
-  /// For screens that are not one of the three places, such as Settings.
-  const StrandDock.step({super.key}) : index = null, onSelect = null;
-
-  final int? index;
-  final ValueChanged<int>? onSelect;
+  final int index;
+  final ValueChanged<int> onSelect;
 
   static const _row = 60.0;
   static const _pad = 8.0;
@@ -42,7 +35,6 @@ class StrandDock extends StatelessWidget {
       strandPush(context, const StrandFocus());
     }
 
-    const capture = _CaptureButton();
     return Stack(
       children: [
         // Lists dissolve before they reach the piece.
@@ -92,48 +84,40 @@ class StrandDock extends StatelessWidget {
               padding: const EdgeInsets.all(_pad),
               child: Material(
                 type: MaterialType.transparency,
-                child: index == null
-                    ? Row(
-                        children: [
-                          Expanded(child: _Step(onTap: open)),
-                          const SizedBox(width: 6),
-                          capture,
-                        ],
-                      )
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AnimatedSwitcher(
-                            duration: motion(context, Motion.swap),
-                            switchInCurve: Motion.ease,
-                            child: index == 0
-                                // Today already shows the step in large type.
-                                ? StrandButton(
-                                    label: context.tr(
-                                      s.running ? 'Keep going' : 'Resume',
-                                    ),
-                                    icon: PIcon.play(context),
-                                    radius: _inner,
-                                    onTap: open,
-                                  )
-                                : _Step(onTap: open),
-                          ),
-                          const SizedBox(height: _pad),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _Places(
-                                  index: index!,
-                                  onSelect: onSelect!,
-                                  waiting: s.captures.length,
-                                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: motion(context, Motion.swap),
+                      switchInCurve: Motion.ease,
+                      child: index == 0
+                          // Today already shows the step in large type.
+                          ? StrandButton(
+                              label: context.tr(
+                                s.running ? 'Keep going' : 'Resume',
                               ),
-                              const SizedBox(width: 6),
-                              capture,
-                            ],
+                              icon: PIcon.play(context),
+                              radius: _inner,
+                              onTap: open,
+                            )
+                          : _Step(onTap: open),
+                    ),
+                    const SizedBox(height: _pad),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _Places(
+                            index: index,
+                            onSelect: onSelect,
+                            waiting: s.captures.length,
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 6),
+                        const _CaptureButton(),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -143,7 +127,7 @@ class StrandDock extends StatelessWidget {
   }
 }
 
-/// The active step, on every screen that is not about it.
+/// The active step, on the places that are not about it.
 class _Step extends StatelessWidget {
   const _Step({required this.onTap});
   final VoidCallback onTap;
