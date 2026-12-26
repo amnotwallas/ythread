@@ -19,6 +19,15 @@ class ReviewHome extends StatelessWidget {
     ('widget', 'Home-screen widget'),
   ];
 
+  /// Drawn for the chosen direction only.
+  static const strandOnly = [
+    ('first-launch', 'First launch'),
+    ('loading', 'Loading, first time'),
+    ('loading-again', 'Loading, after that'),
+    ('onboarding', 'Onboarding'),
+    ('first-step', 'First step'),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final ink = Theme.of(context).colorScheme.onSurface;
@@ -35,7 +44,10 @@ class ReviewHome extends StatelessWidget {
         Wrap(
           spacing: 8,
           children: [
-            for (final (route, label) in screens)
+            for (final (route, label) in [
+              if (id == 'a') ...strandOnly,
+              ...screens,
+            ])
               ActionChip(
                 label: Text(label),
                 onPressed: () => Navigator.of(context).pushNamed('/$id/$route'),

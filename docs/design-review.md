@@ -51,7 +51,25 @@ Dark: [1](design/block-android-dark-1.jpg), [2](design/block-android-dark-2.jpg)
 
 Strand, with one thing borrowed from Block: the step placed near the top in Focus, so the keyboard never covers it.
 
-## Logo options
+## Logo: the snail
+
+Snails take their time. The head is a y, the shell is a wound thread and the trail is the thread you follow back. The launcher icon is the snail alone; in the name, the word rides on its back. Files are in `design/logo/final`, with a simpler drawing for sizes up to 48 px.
+
+## Loading
+
+The system launch screen already shows the shell, asleep, so there is no empty moment. The snail looks out and rises. On the first launch it then stretches while its name lands on its back, and the same body becomes the welcome; a tap goes straight there. After that the loading only wakes the snail, in about a second, and Today opens. It follows the light or dark theme of the device.
+
+Nothing is saved yet, so the prototype always opens as a first launch. The short version is under Settings, All screens.
+
+## Welcome
+
+The first launch is one snail, stretched over three pages: the head ("One step at a time"), the back ("Set distractions aside") and the shell ("Return to your thread"). It then draws together and sits on the card where the first step is written.
+
+- The language follows the device. It can be changed on every page of the welcome and in Settings. Other languages fall back to English.
+- Nothing advances by itself after the opening, every page can be skipped, and the back gesture returns to the previous one.
+- With reduced motion the opening is skipped and pages change at once.
+
+## Earlier logo options
 
 ![Eight logo options](design/logo/overview.png)
 
@@ -66,7 +84,7 @@ Strand, with one thing borrowed from Block: the step placed near the top in Focu
 | 7 The e | One letter is the thread itself. |
 | 8 Long tail | The y becomes the thread under the whole name. |
 
-These are drafts in `design/logo`, in colour and in black. Names use outlines of Atkinson Hyperlegible Next. The process follows the published steps of [logo-design-skill](https://github.com/kaankiziltug/logo-design-skill). No trademark search has been done.
+These were drafts in `design/logo`, in colour and in black. Names use outlines of Atkinson Hyperlegible Next. The process follows the published steps of [logo-design-skill](https://github.com/kaankiziltug/logo-design-skill). No trademark search has been done.
 
 ## References
 
@@ -93,10 +111,10 @@ Reviewed without a direct match: [Best Designs on X](https://bestdesignsonx.com/
 - Automated tests cover every screen at 360 × 640, 412 × 915 and 800 × 1200, and at 1.6× text size, under both platform styles.
 - Text and button colour pairs meet a 4.5:1 contrast ratio in both themes. The faded wall of pending tasks in Block's overwhelmed mode is deliberately below that and is read out as a single label.
 - Main screens are checked for labelled tap targets of at least 48 × 48.
-- Custom motion switches off when the system asks for reduced motion. This is implemented but has no automated test yet.
+- Custom motion switches off when the system asks for reduced motion. An automated test covers the welcome only.
 - Navigation bar, icons, switches, page transitions and title placement follow each platform.
 
 ## Not decided yet
 
-- Logo and launcher icon. Eight options are below.
-- Spanish. The copy here is English only.
+- Whether the capture button keeps its small y or gets a symbol of its own.
+- A trademark search for the snail.

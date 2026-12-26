@@ -14,7 +14,7 @@ Requires Flutter 3.47 or later.
 flutter run
 ```
 
-The first screen lists both directions. To open one screen directly, pass its route, for example `flutter run --route /a/focus`. Direction A lives under `/a`, direction B under `/b`.
+The app opens as on a first launch of the chosen direction, Strand. Settings, All screens lists every screen of both directions. To open one screen directly, pass its route, for example `flutter run --route /a/focus`. Direction A lives under `/a`, direction B under `/b`.
 
 ```bash
 flutter test

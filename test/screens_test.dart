@@ -6,6 +6,7 @@ import 'package:ythread/app.dart';
 import 'package:ythread/directions/block/block_style.dart';
 import 'package:ythread/directions/strand/strand_style.dart';
 import 'package:ythread/prototype/review_home.dart';
+import 'package:ythread/prototype/strings.dart';
 
 Future<void> _loadFonts() async {
   for (final (family, path) in [
@@ -24,6 +25,7 @@ Future<void> _open(
   Size size = const Size(412, 915),
   double text = 1,
   Brightness brightness = Brightness.light,
+  String language = 'en',
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -31,6 +33,7 @@ Future<void> _open(
   t.view.viewPadding = const FakeViewPadding(top: 48, bottom: 24);
   t.platformDispatcher.textScaleFactorTestValue = text;
   t.platformDispatcher.platformBrightnessTestValue = brightness;
+  t.platformDispatcher.localesTestValue = [Locale(language)];
   addTearDown(t.view.reset);
   addTearDown(t.platformDispatcher.clearAllTestValues);
   await t.pumpWidget(PrototypeApp(initialRoute: route));
@@ -47,28 +50,47 @@ void main() {
   setUpAll(_loadFonts);
 
   for (final d in ['a', 'b']) {
-    for (final (route, _) in ReviewHome.screens) {
+    for (final route in [
+      for (final (r, _) in ReviewHome.screens) r,
+      if (d == 'a') ...[
+        'loading',
+        'loading-again',
+        'onboarding',
+        'onboarding-2',
+        'onboarding-3',
+        'first-step',
+      ],
+    ]) {
       testWidgets('$d/$route fits small, large and enlarged-text screens', (
         t,
       ) async {
         for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
           debugDefaultTargetPlatformOverride = platform;
-          for (final (size, text) in [
-            (const Size(412, 915), 1.0),
-            (const Size(360, 640), 1.0),
-            (const Size(360, 740), 1.6),
-            (const Size(800, 1200), 1.0),
-          ]) {
-            await _open(t, '/$d/$route', size: size, text: text);
-            expect(
-              t.takeException(),
-              isNull,
-              reason: '$platform $size text x$text',
-            );
-            await t.pumpWidget(const SizedBox());
+          for (final language in ['en', if (d == 'a') 'es']) {
+            for (final (size, text) in [
+              (const Size(412, 915), 1.0),
+              (const Size(360, 640), 1.0),
+              (const Size(360, 740), 1.6),
+              (const Size(800, 1200), 1.0),
+            ]) {
+              await _open(
+                t,
+                '/$d/$route',
+                size: size,
+                text: text,
+                language: language,
+              );
+              expect(
+                t.takeException(),
+                isNull,
+                reason: '$platform $size text x$text $language',
+              );
+              await t.pumpWidget(const SizedBox());
+            }
           }
         }
         debugDefaultTargetPlatformOverride = null;
+        expect(missingStrings, isEmpty, reason: 'not in Spanish yet');
       });
     }
 
@@ -91,7 +113,14 @@ void main() {
 
     testWidgets('$d: tap targets are large enough and labelled', (t) async {
       final handle = t.ensureSemantics();
-      for (final route in ['today', 'focus', 'agenda', 'inbox', 'settings']) {
+      for (final route in [
+        'today',
+        'focus',
+        'agenda',
+        'inbox',
+        'settings',
+        if (d == 'a') ...['onboarding', 'onboarding-3', 'first-step'],
+      ]) {
         await _open(t, '/$d/$route');
         await expectLater(
           t,
@@ -108,6 +137,124 @@ void main() {
       handle.dispose();
     });
   }
+
+  testWidgets('a: opening the app leads to a first step of your own', (
+    t,
+  ) async {
+    await _open(t, '/');
+    expect(find.text('One step at a time'), findsOneWidget);
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    expect(find.text('Set distractions aside').hitTestable(), findsOneWidget);
+    // The system back gesture returns to the previous page, not out of the app.
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('One step at a time').hitTestable(), findsOneWidget);
+    for (var i = 0; i < 2; i++) {
+      await t.tap(find.text('Continue'));
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.text('Take my first step'));
+    await t.pumpAndSettle();
+
+    // An empty step is not accepted.
+    await t.tap(find.text('Start'));
+    await t.pumpAndSettle();
+    expect(find.text('What is your first step?'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'Open the sewing box');
+    await t.tap(find.text('Start'));
+    await t.pumpAndSettle();
+    expect(find.text('Open the sewing box'), findsOneWidget);
+    expect(find.text('Keep going'), findsOneWidget);
+    expect(find.text('Renew passport'), findsNothing);
+  });
+
+  testWidgets('a: skipping and going back from the first step', (t) async {
+    await _open(t, '/a/onboarding');
+    await t.tap(find.text('Skip'));
+    await t.pumpAndSettle();
+    expect(find.text('What is your first step?').hitTestable(), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('One step at a time').hitTestable(), findsOneWidget);
+    await t.tap(find.text('Skip'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Not now'));
+    await t.pumpAndSettle();
+    expect(find.text('Resume'), findsOneWidget);
+  });
+
+  testWidgets('a: the first step stays usable above the keyboard', (t) async {
+    for (final size in [const Size(412, 915), const Size(360, 740)]) {
+      await _open(t, '/a/first-step', size: size);
+      t.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await t.pumpAndSettle();
+      final button = t.getRect(find.text('Start'));
+      expect(button.bottom, lessThan(size.height - 320), reason: '$size');
+      expect(t.getRect(find.byType(TextField)).top, greaterThan(48));
+      t.view.viewInsets = FakeViewPadding.zero;
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a: the language follows the device until one is chosen', (
+    t,
+  ) async {
+    await _open(t, '/', language: 'es');
+    expect(find.text('Un paso a la vez'), findsOneWidget);
+    await t.tap(find.text('Español'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('English'));
+    await t.pumpAndSettle();
+    expect(find.text('One step at a time'), findsOneWidget);
+
+    // The choice covers the rest of the app and can be undone in Settings.
+    await t.tap(find.text('Skip'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Not now'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Settings'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Language'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Same as device'));
+    await t.pumpAndSettle();
+    expect(find.text('Ajustes'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+
+    // Languages without a translation fall back to English.
+    await _open(t, '/a/onboarding', language: 'fr');
+    expect(find.text('One step at a time'), findsOneWidget);
+  });
+
+  testWidgets('a: reduced motion skips the opening', (t) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAllTestValues);
+    await t.pumpWidget(const PrototypeApp());
+    await t.pump(const Duration(milliseconds: 300));
+    await t.pump();
+    await t.tap(find.text('Skip'));
+    await t.pump();
+    await t.pump();
+    expect(find.text('What is your first step?').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('a: a tap cuts the opening short', (t) async {
+    await t.pumpWidget(const PrototypeApp());
+    await t.pump(const Duration(milliseconds: 300));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.text('Skip'), findsNothing);
+    await t.tapAt(const Offset(200, 300));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 450));
+    expect(find.text('Skip').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('a: later launches wake the snail and open Today', (t) async {
+    await _open(t, '/a/loading-again');
+    expect(find.text('Resume'), findsOneWidget);
+  });
 
   testWidgets('b: focus hides the screen behind it from screen readers', (
     t,
