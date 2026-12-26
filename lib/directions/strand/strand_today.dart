@@ -8,7 +8,7 @@ import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
 import 'strand_dock.dart';
 import 'strand_flow.dart';
-import 'strand_shell.dart';
+import 'strand_arrive.dart';
 import 'strand_snail_path.dart';
 import 'strand_style.dart';
 import 'strand_thread.dart';
@@ -37,7 +37,7 @@ class _StrandTodayState extends State<StrandToday> {
       return;
     }
     _seen = undo;
-    // Coming back from another place is too late to offer it again.
+    // Opening the app again is too late to offer it.
     _undo = undo != null && _opened;
     _hide?.cancel();
     // It may go away because the list of steps can always undo a step too.
@@ -60,7 +60,6 @@ class _StrandTodayState extends State<StrandToday> {
     final s = SampleScope.of(context);
     return Column(
       children: [
-        StrandHeader(s.date),
         Expanded(
           child: LayoutBuilder(
             builder: (context, box) => SingleChildScrollView(
@@ -233,6 +232,7 @@ class _StrandTodayState extends State<StrandToday> {
       );
     }
     return OnThread(
+      lag: Arrive.detour,
       above: Strand.ahead,
       below: Strand.ahead,
       knot: next.timed ? Knot.time : Knot.ahead,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ythread/app.dart';
+import 'package:ythread/directions/strand/strand_arrive.dart';
 import 'package:ythread/directions/strand/strand_snail_path.dart';
 import 'package:ythread/directions/strand/strand_style.dart';
 import 'package:ythread/prototype/review_home.dart';
@@ -243,6 +244,74 @@ void main() {
     await t.tap(find.text('Paused'));
     await t.pumpAndSettle();
     expect(find.text('Step done'), findsOneWidget);
+  });
+
+  group('going from one place to another', () {
+    Finder painted(Type painter) => find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.painter.runtimeType == painter,
+    );
+    final shell = painted(ShellFlightPainter);
+
+    testWidgets('finds each place as it was left', (t) async {
+      await _open(t, '/agenda');
+      await t.tap(find.text('Someday'));
+      await t.pumpAndSettle();
+      await t.drag(find.byType(ListView), const Offset(0, -150));
+      await t.pumpAndSettle();
+      final row = find.text('Learn to sharpen kitchen knives');
+      final at = t.getTopLeft(row);
+
+      await t.tap(find.text('Inbox'));
+      await t.pumpAndSettle();
+      expect(row, findsNothing);
+      await t.tap(find.text('Agenda').last);
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(row), at);
+
+      // Tapping the place you are in goes back to its top.
+      await t.tap(find.text('Agenda').last);
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(row).dy, greaterThan(at.dy));
+    });
+
+    testWidgets('carries the shell between Today and Agenda', (t) async {
+      await _open(t, '/today');
+      await t.tap(find.text('Agenda'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      expect(shell, findsOneWidget);
+      // Words are ready well before the thread has settled.
+      await t.pump(const Duration(milliseconds: 110));
+      await t.tap(find.text('Water the balcony plants'));
+      await t.pumpAndSettle();
+      expect(find.text('Already done'), findsOneWidget);
+      expect(shell, findsNothing);
+    });
+
+    testWidgets('keeps up with quick taps', (t) async {
+      await _open(t, '/today');
+      for (final place in ['Agenda', 'Today', 'Inbox', 'Agenda', 'Today']) {
+        await t.tap(find.text(place).last);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 60));
+      }
+      expect(t.takeException(), isNull);
+      await t.pumpAndSettle();
+      expect(find.text('Resume'), findsOneWidget);
+      expect(find.byType(ListView), findsNothing);
+      expect(shell, findsNothing);
+    });
+
+    testWidgets('is immediate with reduced motion', (t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      await _open(t, '/today');
+      await t.tap(find.text('Agenda'));
+      await t.pump();
+      expect(shell, findsNothing);
+      expect(find.text('Upcoming'), findsOneWidget);
+      expect(find.text('I’m stuck'), findsNothing);
+    });
   });
 
   testWidgets('Today starts, pauses, finishes and undoes a step', (t) async {

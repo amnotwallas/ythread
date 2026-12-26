@@ -193,11 +193,7 @@ class _ActionState extends State<_Action> {
     } else {
       child = main('Resume', PIcon.play(context), s.start);
     }
-    return AnimatedSwitcher(
-      duration: motion(context, Motion.swap),
-      switchInCurve: Motion.ease,
-      child: child,
-    );
+    return Relay(alignment: Alignment.center, child: child);
   }
 }
 

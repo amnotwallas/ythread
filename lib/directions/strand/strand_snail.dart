@@ -121,12 +121,24 @@ abstract final class Snail {
   static double _span(double t, double from, double to) =>
       ((t - from) / (to - from)).clamp(0.0, 1.0);
 
+  /// The shell alone, resting on the origin.
+  static void shell(Canvas canvas, Color color) => canvas.drawPath(
+    _coil,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = 21
+      ..color = color,
+  );
+
   /// [grow] runs from 0, asleep in the shell, to 1. [head] is the size of the
   /// head, [shellAt] stretches the body and [tilt] turns the head, in radians.
+  /// Without a [shell] only the body is drawn.
   static void paint(
     Canvas canvas, {
     required Color thread,
-    required Color shell,
+    required Color? shell,
     double shellAt = shellX,
     double grow = 1,
     double head = 1,
@@ -134,19 +146,21 @@ abstract final class Snail {
     double swell = 0,
   }) {
     final fill = Paint()..color = thread;
-    Paint line(double width, [Color? color]) => Paint()
+    Paint line(double width) => Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..strokeWidth = width
-      ..color = color ?? thread;
+      ..color = thread;
 
-    canvas
-      ..save()
-      ..translate(shellAt, 212.5)
-      ..scale(1 + swell)
-      ..drawPath(_coil, line(21, shell))
-      ..restore();
+    if (shell != null) {
+      canvas
+        ..save()
+        ..translate(shellAt, 212.5)
+        ..scale(1 + swell);
+      Snail.shell(canvas, shell);
+      canvas.restore();
+    }
 
     var neck = const Offset(50, 108);
     if (grow >= 1) {

@@ -64,6 +64,17 @@ One floating piece holds the active step, the three places (Today, Agenda, Inbox
 - It has the same shape on Android and iOS.
 - The places have icons of our own, in the thread's round stroke: the shell for Today, the thread and its knots for Agenda, and a branch for Inbox, whose tip swells once when a thought is kept. It shows no number: waiting thoughts are normal, not urgent. The settings gear matches them.
 
+## Going from one place to another
+
+Today, Agenda and Inbox are three stretches of one thread, so the thread stays and only what hangs from it changes.
+
+- The top of the thread and the settings button never move. Only the title changes.
+- What was there leaves before the next thing comes in, so two texts are never read together. The new one can be read and touched after 200 ms.
+- The rest of the thread comes down from the part that stayed and forms its loops or branches on the way.
+- Between Today and Agenda the shell goes back along its own trail and up the thread to its task, or down again. It travels only when both ends are in view.
+- Another tap wins at once. With reduced motion the change is immediate.
+- Each place is found as it was left. Tapping the one you are in goes back to its top.
+
 ## The snail
 
 Snails take their time. The head is a y and the shell is a wound thread. The launcher icon is the snail alone; in the name, the word rides on its back. Files are in [logo](logo), with a simpler drawing for sizes up to 48 px.

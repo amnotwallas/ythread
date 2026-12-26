@@ -8,10 +8,12 @@ abstract final class Motion {
 
   /// For the snail. Starts and ends at rest and never overshoots.
   static const calm = Cubic(.45, .05, .4, 1);
+
   static const press = Duration(milliseconds: 80);
   static const release = Duration(milliseconds: 150);
   static const swap = Duration(milliseconds: 250);
   static const resize = Duration(milliseconds: 420);
+  static const place = Duration(seconds: 1);
   static const sheetIn = Duration(milliseconds: 400);
   static const sheetOut = Duration(milliseconds: 250);
 }
@@ -49,6 +51,41 @@ class _PressDipState extends State<PressDip> {
   );
 }
 
+/// What an [AnimatedSwitcher] still shows of the past. Going back and forth
+/// quickly leaves the same child on its way out more than once, and no two may
+/// share a key.
+List<Widget> _leaving(Widget? current, List<Widget> previous) {
+  final seen = {current?.key};
+  return [
+    for (final w in previous.reversed)
+      if (seen.add(w.key)) w,
+  ].reversed.toList();
+}
+
+/// Changes one thing for another in the same spot. The old one leaves before
+/// the new one comes in, so they are never read together. Needs keys.
+class Relay extends StatelessWidget {
+  const Relay({
+    super.key,
+    this.alignment = AlignmentDirectional.centerStart,
+    required this.child,
+  });
+  final AlignmentGeometry alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: motion(context, Motion.swap),
+    switchInCurve: const Interval(.35, 1),
+    switchOutCurve: const Interval(.6, 1),
+    layoutBuilder: (current, previous) => Stack(
+      alignment: alignment,
+      children: [..._leaving(current, previous), ?current],
+    ),
+    child: child,
+  );
+}
+
 /// Swaps text by lifting the old line out and settling the new one in.
 class TextSwap extends StatelessWidget {
   const TextSwap(this.text, {super.key, this.style, this.maxLines});
@@ -61,8 +98,10 @@ class TextSwap extends StatelessWidget {
     duration: motion(context, Motion.swap),
     switchInCurve: Motion.ease,
     switchOutCurve: Curves.easeOut,
-    layoutBuilder: (current, previous) =>
-        Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
+    layoutBuilder: (current, previous) => Stack(
+      alignment: Alignment.topLeft,
+      children: [..._leaving(current, previous), ?current],
+    ),
     transitionBuilder: (child, a) => FadeTransition(
       opacity: a,
       child: AnimatedBuilder(

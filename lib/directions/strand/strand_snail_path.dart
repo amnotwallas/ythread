@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../prototype/motion.dart';
+import 'strand_arrive.dart';
 import 'strand_opening.dart';
 import 'strand_snail.dart';
 import 'strand_style.dart';
@@ -84,8 +85,8 @@ class _SnailPathState extends State<SnailPath> with TickerProviderStateMixin {
     if (!_walk.isAnimating) return _to;
     final t = _walk.value;
     final (lead, follow) = _strides
-        ? (_go(t, .25, 2.95), _go(t, .57, 3.35))
-        : (_go(t, 0, 1.6), _go(t, 0, 1.6));
+        ? (ease(t, .25, 2.95), ease(t, .57, 3.35))
+        : (ease(t, 0, 1.6), ease(t, 0, 1.6));
     return (
       front: mix(_start.front, _to.front, lead),
       shell: mix(_start.shell, _to.shell, follow),
@@ -97,11 +98,11 @@ class _SnailPathState extends State<SnailPath> with TickerProviderStateMixin {
   double get _lean {
     if (!_walk.isAnimating) return 0;
     final t = _walk.value;
-    final settling = _leaned * (1 - _go(t, 0, .5));
+    final settling = _leaned * (1 - ease(t, 0, .5));
     if (!_strides) return settling;
     return settling -
-        .16 * (_go(t, .15, 1.05) - _go(t, 2.35, 3.35)) -
-        .14 * (_go(t, 3.45, 3.95) - _go(t, 4, 4.75));
+        .16 * (ease(t, .15, 1.05) - ease(t, 2.35, 3.35)) -
+        .14 * (ease(t, 3.45, 3.95) - ease(t, 4, 4.75));
   }
 
   static void _run(AnimationController c, double seconds) => c
@@ -172,28 +173,52 @@ class _SnailPathState extends State<SnailPath> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  ShellPlace? _shell() {
+    if (!mounted) return null;
+    final box = context.findRenderObject()! as RenderBox;
+    final at = _Route(box.size, _place);
+    return (
+      at: box.localToGlobal(Offset(at.shell, at.y)),
+      scale: SnailPathPainter.scale,
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    // A small answer, not an action, so screen readers skip it.
-    excludeFromSemantics: true,
-    behavior: HitTestBehavior.opaque,
-    onTapUp: _touched,
-    child: AnimatedBuilder(
-      animation: Listenable.merge([_c, _walk]),
-      builder: (context, _) {
-        final m = _mood;
-        return CustomPaint(
-          size: Size.infinite,
-          painter: SnailPathPainter(StrandColors.of(context), _place, (
-            grow: m.grow,
-            head: m.head,
-            tilt: m.tilt + _lean,
-            swell: m.swell,
-          ), goesOn: widget.goesOn),
-        );
-      },
-    ),
-  );
+  Widget build(BuildContext context) {
+    final arrive = Arrive.of(context);
+    arrive?.shells.today = _shell;
+    return GestureDetector(
+      // A small answer, not an action, so screen readers skip it.
+      excludeFromSemantics: true,
+      behavior: HitTestBehavior.opaque,
+      onTapUp: _touched,
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_c, _walk, ?arrive?.clock]),
+        builder: (context, _) {
+          final m = _mood;
+          final t = arrive?.clock.value ?? Arrive.settled;
+          // It looks out once its shell is back.
+          final out = Arrive.looksOut(t);
+          return CustomPaint(
+            size: Size.infinite,
+            painter: SnailPathPainter(
+              StrandColors.of(context),
+              _place,
+              (
+                grow: m.grow * out,
+                head: m.head * out,
+                tilt: m.tilt + _lean,
+                swell: m.swell,
+              ),
+              goesOn: widget.goesOn,
+              since: t,
+              shellAway: arrive?.shellAway ?? false,
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 /// Measures of the path for one size.
@@ -222,7 +247,18 @@ class _Route {
 }
 
 class SnailPathPainter extends CustomPainter {
-  SnailPathPainter(this.c, this.place, this.mood, {required this.goesOn});
+  SnailPathPainter(
+    this.c,
+    this.place,
+    this.mood, {
+    required this.goesOn,
+    this.since = Arrive.settled,
+    this.shellAway = false,
+  });
+
+  /// Seconds since someone came to Today.
+  final double since;
+  final bool shellAway;
   final StrandColors c;
   final SnailPlace place;
   final SnailMood mood;
@@ -298,7 +334,8 @@ class SnailPathPainter extends CustomPainter {
     }
     final fade = math.min(230, back.first);
     final left = <Offset>[], right = <Offset>[];
-    for (var i = 0; i < line.length; i++) {
+    final shown = (line.length * Arrive.trail(since)).round();
+    for (var i = 0; i < shown; i++) {
       final d =
           line[math.min(i + 1, line.length - 1)] - line[math.max(i - 1, 0)];
       final side = Offset(-d.dy, d.dx) / d.distance;
@@ -316,9 +353,17 @@ class SnailPathPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final at = _Route(size, place);
-    if (goesOn) _ahead(size, at, place.loop).paint(canvas, c.loose, c.ground);
+    if (goesOn) {
+      _ahead(
+        size,
+        at,
+        place.loop,
+      ).paint(canvas, c.loose, c.ground, shown: Arrive.ahead(since));
+    }
+    canvas.drawPath(_trail(at), Paint()..color = c.thread);
+    // Its body rests on the end of the trail.
+    if (Arrive.trail(since) < 1) return;
     canvas
-      ..drawPath(_trail(at), Paint()..color = c.thread)
       ..save()
       ..translate(at.front, at.y)
       // On its path the snail faces the way it goes.
@@ -327,7 +372,7 @@ class SnailPathPainter extends CustomPainter {
     Snail.paint(
       canvas,
       thread: c.thread,
-      shell: c.branch,
+      shell: shellAway ? null : c.branch,
       shellAt: Snail.shellX + (at.front - at.shell) / scale,
       grow: mood.grow,
       head: mood.head,
@@ -339,29 +384,31 @@ class SnailPathPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(SnailPathPainter o) =>
-      o.c != c || o.place != place || o.mood != mood || o.goesOn != goesOn;
+      o.c != c ||
+      o.place != place ||
+      o.mood != mood ||
+      o.goesOn != goesOn ||
+      o.since != since ||
+      o.shellAway != shellAway;
 }
-
-double _go(double t, double from, double to) =>
-    Motion.calm.transform(span(t, from, to));
 
 /// The shell gives a little under the finger.
 double _press(double t) => -.022 * math.sin(math.pi * span(t, 0, .5));
 
 SnailMood _wake(double t, SnailMood from) => (
-  grow: mix(from.grow, 1, _go(t, .4, 1.5)),
+  grow: mix(from.grow, 1, ease(t, .4, 1.5)),
   head: mix(
-    mix(from.head, math.max(from.head, .4), _go(t, 0, .6)),
+    mix(from.head, math.max(from.head, .4), ease(t, 0, .6)),
     1,
-    _go(t, .45, 1.5),
+    ease(t, .45, 1.5),
   ),
-  tilt: from.tilt * (1 - _go(t, 0, .5)),
-  swell: from.swell * (1 - _go(t, 0, .3)),
+  tilt: from.tilt * (1 - ease(t, 0, .5)),
+  swell: from.swell * (1 - ease(t, 0, .3)),
 );
 
 /// The head goes in after the neck, not before it.
 SnailMood _sleep(double t, SnailMood from) {
-  final gone = _go(t, 0, 1.3);
+  final gone = ease(t, 0, 1.3);
   return (
     grow: from.grow * (1 - gone),
     head: from.head * (1 - math.pow(gone, 3)),
@@ -373,21 +420,23 @@ SnailMood _sleep(double t, SnailMood from) {
 /// Asleep: looks one way, then the other, and goes back to sleep.
 SnailMood _peek(double t, SnailMood _) => (
   grow: 0,
-  head: .4 * (_go(t, .1, .85) - _go(t, 2.75, 3.4)),
+  head: .4 * (ease(t, .1, .85) - ease(t, 2.75, 3.4)),
   tilt:
-      -.3 * _go(t, .75, 1.3) + .6 * _go(t, 1.45, 2.2) - .3 * _go(t, 2.35, 2.9),
+      -.3 * ease(t, .75, 1.3) +
+      .6 * ease(t, 1.45, 2.2) -
+      .3 * ease(t, 2.35, 2.9),
   swell: _press(t),
 );
 
 /// Awake: draws into its shell, checks, and comes back out.
 SnailMood _hide(double t, SnailMood _) {
-  final gone = _go(t, 0, .65);
+  final gone = ease(t, 0, .65);
   return (
-    grow: t < 1 ? 1 - gone : _go(t, 2.5, 3.6),
+    grow: t < 1 ? 1 - gone : ease(t, 2.5, 3.6),
     head: t < 1
         ? 1 - math.pow(gone, 3).toDouble()
-        : mix(.4 * _go(t, 1.15, 1.75), 1, _go(t, 2.55, 3.6)),
-    tilt: -.26 * _go(t, 1.65, 2.1) + .26 * _go(t, 2.25, 2.8),
+        : mix(.4 * ease(t, 1.15, 1.75), 1, ease(t, 2.55, 3.6)),
+    tilt: -.26 * ease(t, 1.65, 2.1) + .26 * ease(t, 2.25, 2.8),
     swell: _press(t) + .03 * math.sin(math.pi * span(t, .4, 1.1)),
   );
 }
@@ -396,6 +445,6 @@ SnailMood _hide(double t, SnailMood _) {
 SnailMood _nod(double t, SnailMood _) => (
   grow: 1,
   head: 1,
-  tilt: -.27 * _go(t, .1, .6) + .27 * _go(t, .65, 1.35),
+  tilt: -.27 * ease(t, .1, .6) + .27 * ease(t, .65, 1.35),
   swell: 0,
 );

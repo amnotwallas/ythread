@@ -15,6 +15,10 @@ double span(double t, double from, double to) =>
 
 double mix(double a, double b, double t) => lerpDouble(a, b, t)!;
 
+/// Calm progress between two moments.
+double ease(double t, double from, double to) =>
+    Motion.calm.transform(span(t, from, to));
+
 /// For movement that starts and ends at rest, such as following the thread.
 const travel = Cubic(.6, 0, .25, 1);
 

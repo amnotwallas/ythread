@@ -5,7 +5,6 @@ import '../../prototype/platform.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
 import 'strand_flow.dart';
-import 'strand_shell.dart';
 import 'strand_style.dart';
 import 'strand_thread.dart';
 
@@ -64,7 +63,6 @@ class _StrandAgendaState extends State<StrandAgenda> {
 
     return Column(
       children: [
-        const StrandHeader('Agenda'),
         Expanded(
           child: ListView(
             padding: EdgeInsets.zero,

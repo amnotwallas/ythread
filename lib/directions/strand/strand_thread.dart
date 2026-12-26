@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../prototype/motion.dart';
+import 'strand_arrive.dart';
 import 'strand_opening.dart';
 import 'strand_snail.dart';
 import 'strand_style.dart';
@@ -75,7 +76,7 @@ class LooseThread {
           at[i] - Offset(-along[i].dy, along[i].dx) * (width[i] / 2),
       ], true);
 
-    final over = <({Path gap, double width, Path thread})>[];
+    final over = <({int end, Path gap, double width, Path thread})>[];
     for (var i = 0; i + 1 < at.length; i++) {
       for (var j = i + 6; j < math.min(at.length - 1, i + 80); j++) {
         if (!_cross(at[i], at[i + 1], at[j], at[j + 1])) continue;
@@ -91,22 +92,24 @@ class LooseThread {
 
         final a = reach(-1), b = reach(1);
         over.add((
+          end: b,
           gap: Path()..addPolygon(at.sublist(a, b + 1), false),
           width: width[j] + 2.6,
           thread: ribbon(a - 1, b + 1),
         ));
       }
     }
-    return LooseThread._(ribbon(0, at.length - 1), over);
+    return LooseThread._(ribbon, at.length - 1, over);
   }
 
-  LooseThread._(this._line, this._over);
+  LooseThread._(this._ribbon, this._end, this._over);
 
   static const _steps = 12;
   static const _thin = 1.5, _thick = 2.7;
 
-  final Path _line;
-  final List<({Path gap, double width, Path thread})> _over;
+  final Path Function(int from, int to) _ribbon;
+  final int _end;
+  final List<({int end, Path gap, double width, Path thread})> _over;
 
   static Offset _unit(Offset o) =>
       o.distance == 0 ? const Offset(0, 1) : o / o.distance;
@@ -118,10 +121,13 @@ class LooseThread {
         side(c, d, a) * side(c, d, b) < 0;
   }
 
-  void paint(Canvas canvas, Color thread, Color ground) {
+  /// Draws as much of it as is [shown], from the start.
+  void paint(Canvas canvas, Color thread, Color ground, {double shown = 1}) {
+    final end = (_end * shown).round();
     final fill = Paint()..color = thread;
-    canvas.drawPath(_line, fill);
+    canvas.drawPath(_ribbon(0, end), fill);
     for (final o in _over) {
+      if (o.end > end) break;
       canvas
         ..drawPath(
           o.gap,
@@ -244,6 +250,7 @@ class OnThread extends StatelessWidget {
     this.before,
     this.after,
     this.onSheet = false,
+    this.lag = 0,
     this.padding = const EdgeInsets.fromLTRB(hang, 0, edge, 0),
   });
 
@@ -262,35 +269,100 @@ class OnThread extends StatelessWidget {
   /// thread runs through all of them as one curve.
   final String? before, after;
   final bool onSheet;
+
+  /// Seconds the thread takes to get here beyond the straight way down.
+  final double lag;
   final EdgeInsets padding;
 
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder(
-    // Loops tighten into knots, and the ball unwinds, instead of switching.
-    tween: Tween<double>(end: knot == Knot.done || knot == Knot.ball ? 1 : 0),
-    duration: motion(context, Motion.resize),
-    curve: Motion.calm,
-    builder: (context, tied, child) => CustomPaint(
-      painter: _RowPainter(StrandColors.of(context), this, tied),
-      child: child,
-    ),
-    child: Padding(padding: padding, child: child),
-  );
+  Widget build(BuildContext context) {
+    final arrive = Arrive.of(context);
+    final height = MediaQuery.sizeOf(context).height;
+    if (knot == Knot.snail) {
+      arrive?.shells.agenda = () {
+        // The list may have dropped the row, or another task may be current.
+        if (!context.mounted) return null;
+        final row = context.widget as OnThread;
+        if (row.knot != Knot.snail) return null;
+        final box = context.findRenderObject()! as RenderBox;
+        return (
+          at: box.localToGlobal(Offset(threadX, row.knotY)),
+          scale: _RowPainter.shell,
+        );
+      };
+    }
+    return TweenAnimationBuilder(
+      // Loops tighten into knots, and the ball unwinds, instead of switching.
+      tween: Tween<double>(end: knot == Knot.done || knot == Knot.ball ? 1 : 0),
+      duration: motion(context, Motion.resize),
+      curve: Motion.calm,
+      builder: (context, tied, child) => CustomPaint(
+        painter: _RowPainter(
+          StrandColors.of(context),
+          this,
+          tied,
+          arrive,
+          height,
+          () => (context.findRenderObject()! as RenderBox)
+              .localToGlobal(Offset.zero)
+              .dy,
+        ),
+        child: child,
+      ),
+      child: Padding(
+        padding: padding,
+        child: arrive == null
+            ? child
+            : FadeTransition(
+                opacity: arrive.clock.drive(
+                  Animatable.fromCallback(Arrive.words),
+                ),
+                child: child,
+              ),
+      ),
+    );
+  }
 }
 
 class _RowPainter extends CustomPainter {
-  _RowPainter(this.c, this.row, this.tied);
+  _RowPainter(this.c, this.row, this.tied, this.arrive, this.height, this.top)
+    : super(repaint: arrive?.clock);
+  final Arrive? arrive;
+
+  /// Of the screen, and where on it the row begins.
+  final double height;
+  final ValueGetter<double> top;
+
+  /// How far the knot has formed.
+  double _set = 1;
   final StrandColors c;
   final OnThread row;
   final double tied;
 
   static const thin = 2.5;
   static const thick = 8.0;
+  static const shell = .15;
 
   Color get _ground => row.onSheet ? c.raised : c.ground;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final t = arrive?.clock.value ?? Arrive.settled;
+    if (t == Arrive.settled) {
+      _set = 1;
+      return _paint(canvas, size);
+    }
+    final y = top(), front = Arrive.front(t - row.lag, height);
+    if (front <= y) return;
+    _set = Arrive.knot(t - row.lag, y + row.knotY, height);
+    canvas
+      ..save()
+      ..clipRect(Rect.fromLTRB(0, 0, size.width, front - y));
+    _paint(canvas, size);
+    canvas.restore();
+  }
+
+  void _paint(Canvas canvas, Size size) {
     final OnThread(:above, :below, :knot, :knotY, :from) = row;
     final loops = knot == Knot.ahead || knot == Knot.done;
     if (from > 0) {
@@ -322,12 +394,12 @@ class _RowPainter extends CustomPainter {
           ..save()
           ..translate(at.dx, at.dy)
           ..rotate(math.pi / 2)
-          ..scale(-.15, .15)
+          ..scale(-shell, shell)
           ..translate(-Snail.shellX, -212.5);
         Snail.paint(
           canvas,
           thread: c.thread,
-          shell: c.branch,
+          shell: (arrive?.shellAway ?? false) ? null : c.branch,
           grow: 0,
           head: 0,
         );
@@ -340,6 +412,10 @@ class _RowPainter extends CustomPainter {
           ..strokeJoin = StrokeJoin.round
           ..color = c.ink;
         canvas
+          ..save()
+          ..translate(at.dx, at.dy)
+          ..scale(_set)
+          ..translate(-at.dx, -at.dy)
           ..drawCircle(at, 10, Paint()..color = _ground)
           ..drawCircle(at, 9, hands)
           ..drawPath(
@@ -348,20 +424,23 @@ class _RowPainter extends CustomPainter {
               ..lineTo(at.dx, at.dy)
               ..lineTo(at.dx + 3, at.dy + 2),
             hands,
-          );
+          )
+          ..restore();
       case Knot.branch:
         // Leaves the thread above and reaches the row's own knot.
+        final branch = Path()
+          ..moveTo(threadX, knotY - 24)
+          ..cubicTo(
+            threadX,
+            knotY - 8,
+            threadX + 6,
+            knotY,
+            threadX + 22,
+            knotY,
+          );
+        final line = branch.computeMetrics().first;
         canvas.drawPath(
-          Path()
-            ..moveTo(threadX, knotY - 24)
-            ..cubicTo(
-              threadX,
-              knotY - 8,
-              threadX + 6,
-              knotY,
-              threadX + 22,
-              knotY,
-            ),
+          line.extractPath(0, line.length * _set),
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = thin
@@ -369,8 +448,8 @@ class _RowPainter extends CustomPainter {
             ..color = c.branch,
         );
         canvas.drawCircle(
-          Offset(threadX + 22, knotY),
-          5,
+          line.getTangentForOffset(line.length * _set)!.position,
+          5 * _set,
           Paint()..color = c.branch,
         );
     }
@@ -393,7 +472,7 @@ class _RowPainter extends CustomPainter {
             : _Hang.join(own, after),
         through: knot == Knot.time ? row.knotY : null,
         loopY: loopY,
-        open: 1 - tied,
+        open: (1 - tied) * _set,
       ),
     ).paint(canvas, c.loose, _ground);
   }
@@ -409,7 +488,7 @@ class _RowPainter extends CustomPainter {
       ..save()
       ..translate(at.dx, at.dy)
       ..rotate(-.42)
-      ..scale(tied)
+      ..scale(tied * _set)
       ..drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromCenter(center: Offset.zero, width: 13, height: 10.8),
@@ -434,8 +513,8 @@ class _RowPainter extends CustomPainter {
     canvas
       ..save()
       ..translate(at.dx, at.dy)
-      ..rotate(-4 * (1 - tied))
-      ..scale(tied)
+      ..rotate(-4 * (1 - tied * _set))
+      ..scale(tied * _set)
       ..drawCircle(Offset.zero, r, Paint()..color = _ground);
     final line = Paint()
       ..style = PaintingStyle.stroke
@@ -524,6 +603,9 @@ class _RowPainter extends CustomPainter {
   @override
   bool shouldRepaint(_RowPainter o) =>
       o.c != c ||
+      o.arrive != arrive ||
+      o.height != height ||
+      o.row.lag != row.lag ||
       o.tied != tied ||
       o.row.above != row.above ||
       o.row.below != row.below ||
