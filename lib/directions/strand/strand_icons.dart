@@ -12,7 +12,7 @@ enum StrandGlyph {
   /// The thread with its knots, as in the list itself.
   agenda,
 
-  /// A thought branching off. Its tip carries how many are waiting.
+  /// A thought branching off.
   inbox,
   settings,
   add,
@@ -25,7 +25,7 @@ class StrandIcon extends StatelessWidget {
     required this.color,
     this.size = 26,
     this.bold = false,
-    this.count = 0,
+    this.tip = 1,
   });
 
   final StrandGlyph glyph;
@@ -35,33 +35,26 @@ class StrandIcon extends StatelessWidget {
   /// The place you are in.
   final bool bold;
 
-  /// For [StrandGlyph.inbox].
-  final int count;
+  /// Size of the thought at the end of [StrandGlyph.inbox].
+  final double tip;
 
   @override
   Widget build(BuildContext context) {
     final c = StrandColors.of(context);
     return CustomPaint(
       size: Size.square(size),
-      painter: _GlyphPainter(glyph, color, c.branch, c.raised, bold, count),
+      painter: _GlyphPainter(glyph, color, c.branch, bold, tip),
     );
   }
 }
 
 /// All shapes sit on a 24 by 24 grid.
 class _GlyphPainter extends CustomPainter {
-  const _GlyphPainter(
-    this.glyph,
-    this.color,
-    this.branch,
-    this.onBranch,
-    this.bold,
-    this.count,
-  );
+  const _GlyphPainter(this.glyph, this.color, this.branch, this.bold, this.tip);
   final StrandGlyph glyph;
-  final Color color, branch, onBranch;
+  final Color color, branch;
   final bool bold;
-  final int count;
+  final double tip;
 
   static const _middle = Offset(12, 12);
 
@@ -131,8 +124,7 @@ class _GlyphPainter extends CustomPainter {
           );
         }
       case StrandGlyph.inbox:
-        // The numbered tip is wider than the grid, so it may reach past it.
-        canvas.translate(count > 0 ? -4.6 : -.6, 0);
+        canvas.translate(-.6, 0);
         canvas.drawLine(
           const Offset(6, 2.5),
           const Offset(6, 21.5),
@@ -144,15 +136,11 @@ class _GlyphPainter extends CustomPainter {
             ..cubicTo(6.3, 10, 9.5, 12.5, 14.5, 12.5),
           stroke(2.6, branch),
         );
-        if (count > 0) {
-          _number(canvas, const Offset(21, 12.5));
-        } else {
-          canvas.drawCircle(
-            const Offset(16.8, 12.5),
-            3.6,
-            Paint()..color = branch,
-          );
-        }
+        canvas.drawCircle(
+          const Offset(16.8, 12.5),
+          3.8 * tip,
+          Paint()..color = branch,
+        );
       case StrandGlyph.settings:
         canvas.drawPath(_gear, stroke(2.2));
         canvas.drawCircle(_middle, 2.7, stroke(2.2));
@@ -170,31 +158,11 @@ class _GlyphPainter extends CustomPainter {
     }
   }
 
-  void _number(Canvas canvas, Offset at) {
-    canvas.drawCircle(at, 7.6, Paint()..color = branch);
-    final text = TextPainter(
-      text: TextSpan(
-        text: '${math.min(count, 99)}',
-        style: strandType(
-          count > 9 ? 9.5 : 11,
-          weight: 720,
-          height: 1,
-          color: onBranch,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    // Digits sit above the middle of their line.
-    final drop = Offset(0, text.height * .1);
-    text.paint(canvas, at - text.size.center(Offset.zero) + drop);
-    text.dispose();
-  }
-
   @override
   bool shouldRepaint(_GlyphPainter old) =>
       old.glyph != glyph ||
       old.color != color ||
       old.branch != branch ||
       old.bold != bold ||
-      old.count != count;
+      old.tip != tip;
 }

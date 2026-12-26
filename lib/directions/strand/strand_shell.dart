@@ -4,10 +4,10 @@ import '../../prototype/motion.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
 import 'strand_dock.dart';
-import 'strand_flow.dart';
 import 'strand_icons.dart';
 import 'strand_settings.dart';
 import 'strand_style.dart';
+import 'strand_today.dart';
 
 class StrandShell extends StatefulWidget {
   const StrandShell({super.key, this.tab = 0});
@@ -20,29 +20,32 @@ class StrandShell extends StatefulWidget {
 class _StrandShellState extends State<StrandShell> {
   late int tab = widget.tab;
 
+  void _go(int to) => setState(() => tab = to);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true,
       resizeToAvoidBottomInset: false,
-      bottomNavigationBar: StrandDock(
-        index: tab,
-        onSelect: (i) => setState(() => tab = i),
-      ),
+      bottomNavigationBar: StrandDock(index: tab, onSelect: _go),
       body: AnimatedSwitcher(
         duration: motion(context, Motion.swap),
         switchInCurve: Motion.ease,
         child: KeyedSubtree(
           key: ValueKey(tab),
-          child: const [_Today(), _Agenda(), _Inbox()][tab],
+          child: switch (tab) {
+            0 => StrandToday(openAgenda: () => _go(1)),
+            1 => _Agenda(openToday: () => _go(0)),
+            _ => const _Inbox(),
+          },
         ),
       ),
     );
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header(this.title);
+class StrandHeader extends StatelessWidget {
+  const StrandHeader(this.title, {super.key});
   final String title;
 
   @override
@@ -72,111 +75,9 @@ class _Header extends StatelessWidget {
   );
 }
 
-class _Today extends StatelessWidget {
-  const _Today();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = StrandColors.of(context);
-    final s = SampleScope.of(context);
-    final i = s.currentIndex;
-    return Column(
-      children: [
-        _Header(s.date),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) => SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: box.maxHeight),
-                child: IntrinsicHeight(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const OnThread(child: SizedBox(height: 20)),
-                      for (final step in s.steps.take(i))
-                        OnThread(
-                          knot: Knot.done,
-                          knotY: 14,
-                          padding: const EdgeInsets.fromLTRB(hang, 2, edge, 16),
-                          child: Text(
-                            context.tr(step.text),
-                            style: strandType(17, color: c.quiet),
-                          ),
-                        ),
-                      OnThread(
-                        below: Strand.now,
-                        padding: const EdgeInsets.fromLTRB(hang, 26, edge, 30),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              context.tr(s.taskTitle),
-                              style: strandType(
-                                17,
-                                weight: 600,
-                                color: c.thread,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            TextSwap(
-                              context.tr(s.nextStep),
-                              style: strandType(
-                                31,
-                                weight: 640,
-                                height: 1.2,
-                                spacing: -.2,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      for (final step in s.steps.skip(i + 1))
-                        OnThread(
-                          above: Strand.ahead,
-                          below: Strand.ahead,
-                          knot: Knot.ahead,
-                          knotY: 22,
-                          padding: const EdgeInsets.fromLTRB(
-                            hang,
-                            10,
-                            edge,
-                            10,
-                          ),
-                          child: Text(
-                            context.tr(step.text),
-                            style: strandType(17, color: c.quiet),
-                          ),
-                        ),
-                      const Expanded(
-                        child: OnThread(
-                          below: Strand.ahead,
-                          child: SizedBox(height: 24),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.paddingOf(context).bottom,
-          ),
-          child: StrandTextButton(
-            label: context.tr('Too much right now?'),
-            color: c.quiet,
-            onTap: () => strandPush(context, const StrandOverwhelmed()),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _Agenda extends StatelessWidget {
-  const _Agenda();
+  const _Agenda({required this.openToday});
+  final VoidCallback openToday;
 
   @override
   Widget build(BuildContext context) {
@@ -194,7 +95,15 @@ class _Agenda extends StatelessWidget {
     );
 
     Widget row(AgendaItem item, Strand strand) {
+      final active = item == s.current && !item.done;
+      final progress = active && item.steps.length > 1
+          ? context.tr('Step {0} of {1}', [
+              s.currentIndex + 1,
+              item.steps.length,
+            ])
+          : null;
       final parts = [
+        ?progress,
         for (final p in [item.when, item.detail])
           if (p != null) context.tr(p),
         if (item.important) context.tr('Important'),
@@ -202,17 +111,19 @@ class _Agenda extends StatelessWidget {
       final meta = [
         for (final (i, p) in parts.indexed) i == 0 ? p : p.toLowerCase(),
       ].join(', ');
-      final line = item.active || item.done ? Strand.done : strand;
+      final line = active || item.done ? Strand.done : strand;
       return Semantics(
         checked: item.done,
         child: InkWell(
-          onTap: () => item.active
-              ? strandPush(context, const StrandFocus())
+          onTap: () => active
+              ? openToday()
+              : item == s.current
+              ? s.toggle(item.steps.last)
               : s.update(() => item.done = !item.done),
           child: OnThread(
             above: line,
             below: line,
-            knot: item.active || item.done ? Knot.done : Knot.ahead,
+            knot: active || item.done ? Knot.done : Knot.ahead,
             knotY: 24,
             padding: const EdgeInsets.fromLTRB(hang, 11, edge, 11),
             child: Column(
@@ -223,7 +134,7 @@ class _Agenda extends StatelessWidget {
                   style:
                       strandType(
                         18,
-                        weight: item.active ? 640 : 480,
+                        weight: active ? 640 : 480,
                         height: 1.35,
                         color: item.done ? c.quiet : c.ink,
                       ).copyWith(
@@ -238,7 +149,7 @@ class _Agenda extends StatelessWidget {
                     style: strandType(
                       15,
                       weight: item.important ? 600 : 420,
-                      color: item.active
+                      color: active
                           ? c.thread
                           : item.important
                           ? c.ink
@@ -260,7 +171,7 @@ class _Agenda extends StatelessWidget {
 
     return Column(
       children: [
-        const _Header('Agenda'),
+        const StrandHeader('Agenda'),
         Expanded(
           child: ListView(
             padding: EdgeInsets.only(
@@ -301,12 +212,12 @@ class _InboxState extends State<_Inbox> {
           if (toAgenda) {
             s.agenda.add(AgendaItem(item.text, AgendaSection.someday));
           }
-          if (toTask) s.steps.add(SampleStep(item.text));
+          if (toTask) s.addStep(item.text);
         });
 
     return Column(
       children: [
-        const _Header('Inbox'),
+        const StrandHeader('Inbox'),
         Expanded(
           child: LayoutBuilder(
             builder: (context, box) => SingleChildScrollView(

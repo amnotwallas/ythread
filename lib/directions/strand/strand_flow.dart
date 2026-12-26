@@ -7,6 +7,8 @@ import '../../prototype/announce.dart';
 import '../../prototype/platform.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
+import 'strand_opening.dart';
+import 'strand_shell.dart';
 import 'strand_style.dart';
 
 enum StrandOpen { none, capture, unstuck }
@@ -154,7 +156,6 @@ class _StrandFocusState extends State<StrandFocus>
                   icon: PIcon.check(context),
                   onTap: () {
                     if (s.finished) {
-                      s.restart();
                       Navigator.of(context).maybePop();
                       return;
                     }
@@ -415,71 +416,62 @@ class _ForkPainter extends CustomPainter {
   bool shouldRepaint(_ForkPainter o) => o.c != c;
 }
 
+/// Something smaller to do, or another task altogether.
 Future<void> showStrandUnstuck(BuildContext context) async {
-  final s = SampleScope.of(context);
-  final step = await strandSheet<String>(context, const _UnstuckSheet());
-  if (step != null) s.update(() => s.smallerStep = step);
+  final choice = await strandSheet<VoidCallback>(
+    context,
+    _UnstuckSheet(change: () => strandPush(context, const StrandOverwhelmed())),
+  );
+  choice?.call();
 }
 
 class _UnstuckSheet extends StatelessWidget {
-  const _UnstuckSheet();
+  const _UnstuckSheet({required this.change});
+  final VoidCallback change;
 
   @override
   Widget build(BuildContext context) {
     final c = StrandColors.of(context);
     final s = SampleScope.of(context);
+    Widget row(String text, VoidCallback choice, {bool step = true}) => InkWell(
+      onTap: () => Navigator.of(context).pop(choice),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(28, 16, 28, 16),
+        child: Text(
+          context.tr(text),
+          style: strandType(
+            18,
+            weight: step ? 520 : 620,
+            height: 1.35,
+            color: step ? c.ink : c.thread,
+          ),
+        ),
+      ),
+    );
     return SingleChildScrollView(
       padding: EdgeInsets.only(
-        bottom: MediaQuery.viewPaddingOf(context).bottom + 8,
+        top: 24,
+        bottom: MediaQuery.viewPaddingOf(context).bottom + 12,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          OnThread(
-            padding: const EdgeInsets.fromLTRB(hang, 24, edge, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.tr('Try something smaller'),
-                  style: strandType(24, weight: 640, height: 1.25),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  context.tr(
-                    'Pick one. The original step stays right behind it.',
-                  ),
-                  style: strandType(16.5, color: c.quiet),
-                ),
-              ],
-            ),
-          ),
-          for (final step in s.smallerSteps)
-            InkWell(
-              onTap: () => Navigator.of(context).pop(step),
-              child: OnThread(
-                knot: Knot.ahead,
-                knotY: 28,
-                padding: const EdgeInsets.fromLTRB(hang, 16, edge, 16),
-                child: Text(
-                  context.tr(step),
-                  style: strandType(18, weight: 520, height: 1.35),
-                ),
-              ),
-            ),
-          OnThread(
-            below: Strand.ahead,
-            padding: const EdgeInsets.fromLTRB(hang, 4, edge, 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: StrandTextButton(
-                label: context.tr('Edit these suggestions'),
-                color: c.quiet,
-                align: Alignment.centerLeft,
-                onTap: () => Navigator.of(context).pop(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(28, 0, 28, 8),
+            child: Semantics(
+              header: true,
+              child: Text(
+                context.tr('Do something smaller'),
+                style: strandType(24, weight: 640, height: 1.25),
               ),
             ),
           ),
+          for (final step in s.current.smaller)
+            row(step, () => s.update(() => s.smallerStep = step)),
+          if (s.pick != null) ...[
+            Divider(height: 17, indent: 28, endIndent: 28, color: c.rule),
+            row('Switch to an easier task', change, step: false),
+          ],
         ],
       ),
     );
@@ -618,15 +610,12 @@ class StrandResume extends StatelessWidget {
             child: Column(
               children: [
                 StrandButton(
-                  label: context.tr('Pick it up here'),
+                  label: context.tr('Resume'),
                   icon: PIcon.play(context),
                   onTap: () {
                     s.start();
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const StrandTheme(child: StrandFocus()),
-                      ),
-                    );
+                    Navigator.of(context)
+                        .pushReplacement(fadeTo(context, const StrandShell()));
                   },
                 ),
                 const SizedBox(height: 6),
@@ -635,7 +624,7 @@ class StrandResume extends StatelessWidget {
                   children: [
                     Flexible(
                       child: StrandTextButton(
-                        label: context.tr('Make it smaller'),
+                        label: context.tr('I’m stuck'),
                         onTap: () => showStrandUnstuck(context),
                       ),
                     ),
@@ -714,6 +703,7 @@ class StrandOverwhelmed extends StatefulWidget {
 
 class _StrandOverwhelmedState extends State<StrandOverwhelmed>
     with SingleTickerProviderStateMixin {
+  (AgendaItem, String)? _pick;
   late final pull = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1100),
@@ -738,7 +728,8 @@ class _StrandOverwhelmedState extends State<StrandOverwhelmed>
     final c = StrandColors.of(context);
     final s = SampleScope.of(context);
     final pad = MediaQuery.viewPaddingOf(context);
-    final (title, why) = s.pick;
+    // Kept while the screen closes, when the task is no longer waiting.
+    final (item, why) = _pick = s.pick ?? _pick!;
     return Scaffold(
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -779,7 +770,7 @@ class _StrandOverwhelmedState extends State<StrandOverwhelmed>
                     ),
                     const SizedBox(height: 8),
                     TextSwap(
-                      context.tr(title),
+                      context.tr(item.title),
                       style: strandType(
                         31,
                         weight: 640,
@@ -804,7 +795,10 @@ class _StrandOverwhelmedState extends State<StrandOverwhelmed>
                 StrandButton(
                   label: context.tr('Start with this'),
                   icon: PIcon.play(context),
-                  onTap: () => Navigator.of(context).maybePop(),
+                  onTap: () {
+                    s.begin(item);
+                    Navigator.of(context).popUntil((r) => r.isFirst);
+                  },
                 ),
                 const SizedBox(height: 6),
                 StrandTextButton(

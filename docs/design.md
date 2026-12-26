@@ -15,6 +15,7 @@ One line sits at a fixed position on the left and its form carries the state:
 | Solid | Done, or planned for today |
 | Thick | The step you are on |
 | Dotted | Still ahead |
+| Clock | Something today that has an hour |
 | Branch, in amber | A captured thought |
 | Slack loop | The time you were away |
 | Tangle with one strand pulled free | Overwhelmed mode |
@@ -23,15 +24,25 @@ The line needs care in right-to-left layouts and very long lists. Home-screen wi
 
 Type is Atkinson Hyperlegible Next, made for the Braille Institute to keep similar letters distinguishable.
 
+## Today
+
+Today answers one question: what do I do now? It shows the step, its note, a way out if you are stuck and the next thing with an hour. Everything else is one tap away.
+
+- "2 of 4" replaces the list of steps. Tapping it opens the list, where any step can be marked or unmarked.
+- "I'm stuck" is the only way out. It offers smaller steps, or switching to an easier task.
+- The snail says whether the task is paused or running: asleep in its shell, or looking out.
+- A finished task leaves one suggestion, not a list.
+- "Step done" takes the place of Resume, so a tap right after another is ignored, and a finished step can be undone.
+
 ## The bottom piece
 
 One floating piece holds the active step, the three places (Today, Agenda, Inbox) and the button that sets a thought aside.
 
 - Everything keeps its position in the three places, so capturing never needs a search. Settings does without the piece.
-- On Today the step is already in large type, so its row becomes the Resume button.
-- Resume stays the main action. Capture is a softer amber plus, the colour of every branch.
+- On Today the step is already in large type, so its row becomes the main action: Resume, Step done with a pause beside it, or Start.
+- That action stays the strongest. Capture is a softer amber plus, the colour of every branch.
 - It has the same shape on Android and iOS.
-- The places have icons of our own, in the thread's round stroke: the shell for Today, the thread and its knots for Agenda, and a branch for Inbox, whose tip carries the number of thoughts waiting. The settings gear matches them.
+- The places have icons of our own, in the thread's round stroke: the shell for Today, the thread and its knots for Agenda, and a branch for Inbox, whose tip swells once when a thought is kept. It shows no number: waiting thoughts are normal, not urgent. The settings gear matches them.
 
 ## The snail
 

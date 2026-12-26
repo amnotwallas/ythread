@@ -150,7 +150,7 @@ void main() {
     await t.tap(find.text('Start'));
     await t.pumpAndSettle();
     expect(find.text('Open the sewing box'), findsOneWidget);
-    expect(find.text('Keep going'), findsOneWidget);
+    expect(find.text('Step done'), findsOneWidget);
     expect(find.text('Renew passport'), findsNothing);
   });
 
@@ -226,7 +226,7 @@ void main() {
     expect(find.text('Paused').hitTestable(), findsNothing);
   });
 
-  testWidgets('the bottom piece moves between places and opens the step', (
+  testWidgets('the bottom piece moves between places and leads back to Today', (
     t,
   ) async {
     await _open(t, '/today');
@@ -239,10 +239,121 @@ void main() {
     await t.tap(find.text('Keep it'));
     await t.pumpAndSettle();
     expect(find.text('Call the bank').hitTestable(), findsOneWidget);
-    expect(find.bySemanticsLabel('Inbox, 4'), findsOneWidget);
     await t.tap(find.text('Paused'));
     await t.pumpAndSettle();
     expect(find.text('Step done'), findsOneWidget);
+  });
+
+  testWidgets('Today starts, pauses, finishes and undoes a step', (t) async {
+    const step = 'Find the old passport in the blue folder';
+    await _open(t, '/today');
+    final button = t.getRect(find.text('Resume')).center.dy;
+    final chip = t.getRect(find.text('I’m stuck'));
+
+    // The second tap of a double tap must not finish the step.
+    await t.tap(find.text('Resume'));
+    await t.pump(const Duration(milliseconds: 100));
+    await t.tapAt(Offset(150, button));
+    await t.pumpAndSettle();
+    expect(find.text(step).hitTestable(), findsOneWidget);
+    expect(t.getRect(find.text('Step done')).center.dy, button);
+    expect(t.getRect(find.text('I’m stuck')), chip);
+
+    await t.tap(find.bySemanticsLabel('Pause'));
+    await t.pumpAndSettle();
+    expect(find.text('Resume'), findsOneWidget);
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.text('Resume'));
+    await t.pump(const Duration(seconds: 1));
+
+    await t.tap(find.text('Step done'));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Take a photo against the white wall'), findsOneWidget);
+    await t.tap(find.text('Undo'));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text(step), findsOneWidget);
+    expect(find.text('Undo').hitTestable(), findsNothing);
+
+    await t.tap(find.text('Step done'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 7));
+    await t.pumpAndSettle();
+    expect(find.text('Undo').hitTestable(), findsNothing);
+  });
+
+  testWidgets('a finished task offers one thing to start', (t) async {
+    await _open(t, '/today');
+    await t.tap(find.text('Resume'));
+    for (var i = 0; i < 3; i++) {
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.text('Step done'));
+    }
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Finished'), findsOneWidget);
+    expect(find.text('Send the invoice to Marta'), findsOneWidget);
+    final chip = t.getRect(find.text('Choose another'));
+    await t.tap(find.text('Choose another'));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Water the balcony plants'), findsOneWidget);
+    expect(t.getRect(find.text('Choose another')), chip);
+    await t.tap(find.text('Start'));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Water the balcony plants'), findsOneWidget);
+    expect(find.text('Step done'), findsOneWidget);
+    await t.pumpAndSettle(const Duration(seconds: 1));
+  });
+
+  testWidgets('finished and running fit small and enlarged-text screens', (
+    t,
+  ) async {
+    for (final language in ['en', 'es']) {
+      for (final (size, text) in [
+        (const Size(360, 640), 1.0),
+        (const Size(360, 740), 1.6),
+      ]) {
+        await _open(t, '/today', size: size, text: text, language: language);
+        final es = language == 'es';
+        await t.tap(find.text(es ? 'Retomar' : 'Resume'));
+        for (var i = 0; i < 3; i++) {
+          await t.pump(const Duration(seconds: 1));
+          expect(t.takeException(), isNull, reason: '$size x$text $language');
+          await t.tap(find.text(es ? 'Paso listo' : 'Step done'));
+        }
+        await t.pump(const Duration(seconds: 1));
+        expect(find.text(es ? 'Terminaste' : 'Finished'), findsOneWidget);
+        expect(t.takeException(), isNull, reason: '$size x$text $language');
+        await t.pumpWidget(const SizedBox());
+      }
+    }
+    expect(missingStrings, isEmpty);
+  });
+
+  testWidgets('being stuck leads to a smaller step or an easier task', (
+    t,
+  ) async {
+    await _open(t, '/today');
+    await t.tap(find.text('I’m stuck'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Stand up and walk to the shelf'));
+    await t.pumpAndSettle();
+    expect(find.text('Stand up and walk to the shelf'), findsOneWidget);
+    await t.tap(find.text('I’m stuck'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Switch to an easier task'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Start with this'));
+    await t.pumpAndSettle();
+    expect(find.text('Water the balcony plants'), findsOneWidget);
+    expect(find.text('Step done'), findsOneWidget);
+  });
+
+  testWidgets('a step can be marked and unmarked from the list', (t) async {
+    await _open(t, '/today');
+    await t.tap(find.text('Renew passport, 2 of 4'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Check which documents are needed'));
+    await t.pumpAndSettle();
+    expect(find.text('Renew passport, 1 of 4'), findsOneWidget);
   });
 
   testWidgets('the last row of a list can be scrolled clear of the piece', (

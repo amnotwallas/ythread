@@ -129,7 +129,7 @@ Future<void> strandPush(BuildContext context, Widget screen) => Navigator.of(
 
 enum Strand { none, done, now, ahead }
 
-enum Knot { none, done, ahead, branch }
+enum Knot { none, done, ahead, time, branch }
 
 /// Paints one row's worth of thread behind [child]. Rows are stacked without
 /// gaps so the segments join into a single line.
@@ -207,6 +207,23 @@ class _RowPainter extends CustomPainter {
             ..strokeWidth = 2
             ..color = c.quiet,
         );
+      case Knot.time:
+        final hands = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = c.ink;
+        canvas
+          ..drawCircle(at, 10, Paint()..color = c.ground)
+          ..drawCircle(at, 9, hands)
+          ..drawPath(
+            Path()
+              ..moveTo(at.dx, at.dy - 4.5)
+              ..lineTo(at.dx, at.dy)
+              ..lineTo(at.dx + 3, at.dy + 2),
+            hands,
+          );
       case Knot.branch:
         // Leaves the thread above and reaches the row's own knot.
         canvas.drawPath(

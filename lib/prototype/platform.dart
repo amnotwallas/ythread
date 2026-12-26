@@ -8,6 +8,8 @@ bool isIOS(BuildContext context) =>
 abstract final class PIcon {
   static IconData play(BuildContext c) =>
       isIOS(c) ? CupertinoIcons.play_fill : Icons.play_arrow_rounded;
+  static IconData pause(BuildContext c) =>
+      isIOS(c) ? CupertinoIcons.pause_fill : Icons.pause_rounded;
   static IconData check(BuildContext c) =>
       isIOS(c) ? CupertinoIcons.checkmark_alt : Icons.check_rounded;
   static IconData forward(BuildContext c) =>

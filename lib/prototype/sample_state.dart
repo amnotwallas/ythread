@@ -19,16 +19,30 @@ class AgendaItem {
     this.when,
     this.detail,
     this.important = false,
-    this.active = false,
-  });
+    this.note = '',
+    List<SampleStep>? steps,
+    this.smaller = const [
+      'Get out what you need, nothing else',
+      'Do it for two minutes, then decide',
+      'Do only the first half',
+    ],
+  }) : steps = steps ?? [SampleStep(title)];
 
   final String title;
   final AgendaSection section;
   final String? when;
   final String? detail;
   final bool important;
-  final bool active;
+  final String note;
+  final List<SampleStep> steps;
+
+  /// Small first steps offered by "I'm stuck". Editable offline templates in
+  /// the real app.
+  final List<String> smaller;
   bool done = false;
+
+  /// Has an hour, not only a day.
+  bool get timed => when?.startsWith(RegExp(r'\d')) ?? false;
 }
 
 class Capture {
@@ -39,22 +53,23 @@ class Capture {
 
 class SampleState extends ChangeNotifier {
   final String date = 'Saturday 26 December';
-  String taskTitle = 'Renew passport';
-  String note = 'The office only takes card payments.';
-
-  final List<SampleStep> steps = [
-    SampleStep('Check which documents are needed', done: true),
-    SampleStep('Find the old passport in the blue folder'),
-    SampleStep('Take a photo against the white wall'),
-    SampleStep('Book the appointment'),
-  ];
 
   final List<AgendaItem> agenda = [
     AgendaItem(
       'Renew passport',
       AgendaSection.today,
-      detail: 'Step 2 of 4',
-      active: true,
+      note: 'The office only takes card payments.',
+      steps: [
+        SampleStep('Check which documents are needed', done: true),
+        SampleStep('Find the old passport in the blue folder'),
+        SampleStep('Take a photo against the white wall'),
+        SampleStep('Book the appointment'),
+      ],
+      smaller: const [
+        'Stand up and walk to the shelf',
+        'Take down the blue folder, nothing else',
+        'Look for two minutes, then decide',
+      ],
     ),
     AgendaItem(
       'Send the invoice to Marta',
@@ -96,14 +111,6 @@ class SampleState extends ChangeNotifier {
     Capture('Buy printer paper', 'Yesterday'),
   ];
 
-  /// Small first steps offered by "Get unstuck". Editable offline templates in
-  /// the real app.
-  final List<String> smallerSteps = [
-    'Stand up and walk to the shelf',
-    'Take down the blue folder, nothing else',
-    'Look for two minutes, then decide',
-  ];
-
   /// Low-effort suggestions cycled through by overwhelmed mode.
   final List<(String, String)> easyPicks = [
     ('Water the balcony plants', 'About 5 minutes. Nothing to prepare.'),
@@ -120,8 +127,17 @@ class SampleState extends ChangeNotifier {
   bool stepOnWidget = true;
   bool reminders = true;
   int pickIndex = 0;
+  int nextIndex = 0;
   int keptNow = 0;
   String? smallerStep;
+
+  /// Takes back the last completed step.
+  VoidCallback? undo;
+
+  late AgendaItem current = agenda.first;
+  String get taskTitle => current.title;
+  String get note => current.note;
+  List<SampleStep> get steps => current.steps;
 
   int get currentIndex {
     final i = steps.indexWhere((s) => !s.done);
@@ -130,7 +146,29 @@ class SampleState extends ChangeNotifier {
 
   bool get finished => steps.every((s) => s.done);
   String get nextStep => smallerStep ?? steps[currentIndex].text;
-  (String, String) get pick => easyPicks[pickIndex % easyPicks.length];
+
+  /// The next thing today that has an hour.
+  AgendaItem? get timed => waiting
+      .where((a) => a.timed && a.section == AgendaSection.today)
+      .firstOrNull;
+
+  List<AgendaItem> get waiting => [
+    for (final hour in [true, false])
+      ...agenda.where((a) => a.timed == hour && !a.done && a != current),
+  ];
+
+  /// One suggestion after a task is finished.
+  AgendaItem? get next =>
+      waiting.isEmpty ? null : waiting[nextIndex % waiting.length];
+
+  (AgendaItem, String)? get pick {
+    final open = [
+      for (final (title, why) in easyPicks)
+        for (final item in waiting)
+          if (item.title == title) (item, why),
+    ];
+    return open.isEmpty ? null : open[pickIndex % open.length];
+  }
 
   void update(VoidCallback change) {
     change();
@@ -140,41 +178,57 @@ class SampleState extends ChangeNotifier {
   void start() => update(() => running = true);
   void pause() => update(() => running = false);
 
-  void completeStep() => update(() {
-    if (smallerStep != null) {
-      smallerStep = null;
-      return;
-    }
-    steps[currentIndex].done = true;
-    if (finished) running = false;
-  });
-
-  /// Replaces the sample task with the step written at the end of the welcome.
-  void beginWith(String step) => update(() {
-    taskTitle = 'My first task';
-    note = '';
-    steps
-      ..clear()
-      ..add(SampleStep(step));
-    smallerSteps
-      ..clear()
-      ..addAll([
-        'Get out what you need, nothing else',
-        'Do it for two minutes, then decide',
-        'Do only the first half',
-      ]);
-    agenda
-      ..removeWhere((a) => a.active)
-      ..insert(0, AgendaItem(taskTitle, AgendaSection.today, active: true));
+  void begin(AgendaItem item) => update(() {
+    current = item;
     smallerStep = null;
+    undo = null;
+    nextIndex = 0;
     running = true;
   });
 
-  void restart() => update(() {
-    for (final s in steps.length > 1 ? steps.skip(1) : steps) {
-      s.done = false;
+  void completeStep() => update(() {
+    final smaller = smallerStep, step = steps[currentIndex];
+    if (smaller != null) {
+      smallerStep = null;
+    } else {
+      step.done = true;
     }
+    _settle();
+    undo = () => update(() {
+      smallerStep = smaller;
+      if (smaller == null) step.done = false;
+      _settle();
+      running = true;
+      undo = null;
+    });
   });
+
+  void toggle(SampleStep step) => update(() {
+    step.done = !step.done;
+    smallerStep = null;
+    undo = null;
+    _settle();
+  });
+
+  void addStep(String text) => update(() {
+    steps.add(SampleStep(text));
+    _settle();
+  });
+
+  void _settle() {
+    current.done = finished;
+    if (finished) running = false;
+  }
+
+  /// Replaces the sample task with the step written at the end of the welcome.
+  void beginWith(String step) {
+    agenda[0] = AgendaItem(
+      'My first task',
+      AgendaSection.today,
+      steps: [SampleStep(step)],
+    );
+    begin(agenda[0]);
+  }
 
   void capture(String text) => update(() {
     captures.insert(0, Capture(text, 'Just now'));
