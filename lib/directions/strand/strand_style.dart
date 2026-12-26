@@ -127,9 +127,27 @@ class StrandTheme extends StatelessWidget {
 }
 
 /// Pushes a screen inside this direction, using the platform's transition.
-Future<void> strandPush(BuildContext context, Widget screen) => Navigator.of(
-  context,
-).push(MaterialPageRoute<void>(builder: (_) => StrandTheme(child: screen)));
+Future<T?> strandPush<T>(BuildContext context, Widget screen) =>
+    Navigator.of(context)
+        .push(MaterialPageRoute<T>(builder: (_) => StrandTheme(child: screen)));
+
+class StrandSwitch extends StatelessWidget {
+  const StrandSwitch({super.key, required this.value, required this.onChanged});
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StrandColors.of(context);
+    return Switch.adaptive(
+      value: value,
+      onChanged: onChanged,
+      activeTrackColor: c.thread,
+      inactiveThumbColor: isIOS(context) ? null : c.quiet,
+      inactiveTrackColor: c.rule,
+    );
+  }
+}
 
 /// The one prominent action on a screen.
 class StrandButton extends StatelessWidget {

@@ -17,7 +17,7 @@ flutter run
 The welcome shows once; reinstall the app or open `/first-launch` to see it again. To open one screen directly, pass its name:
 
 ```bash
-flutter run --route /focus
+flutter run --route /agenda
 ```
 
 ### Debug flag

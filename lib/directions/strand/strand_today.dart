@@ -1,22 +1,25 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../prototype/dates.dart';
 import '../../prototype/motion.dart';
-import '../../prototype/platform.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
 import 'strand_dock.dart';
 import 'strand_flow.dart';
 import 'strand_arrive.dart';
 import 'strand_snail_path.dart';
+import 'strand_row.dart';
 import 'strand_style.dart';
+import 'strand_task.dart';
 import 'strand_thread.dart';
 
-/// Answers one question: what do I do now? The dock below carries the action.
+/// Answers one question: what do I do now? The dock below carries the action,
+/// and the rest of the day waits further down the thread.
 class StrandToday extends StatefulWidget {
-  const StrandToday({super.key, required this.openAgenda});
-  final VoidCallback openAgenda;
+  const StrandToday({super.key});
 
   @override
   State<StrandToday> createState() => _StrandTodayState();
@@ -58,37 +61,67 @@ class _StrandTodayState extends State<StrandToday> {
   @override
   Widget build(BuildContext context) {
     final s = SampleScope.of(context);
+    final next = s.busy ? null : s.next;
+    final rest = [
+      for (final item in s.all(Section.today))
+        if (item != next) item,
+    ];
+    // The row after the first one shows its top half, so that the day is seen
+    // to go on. The room is the same whatever fills it, or the snail would move.
+    final room = StrandRow.height(context) * 1.65;
     return Column(
       children: [
         Expanded(
           child: LayoutBuilder(
             builder: (context, box) => SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: box.maxHeight),
-                child: IntrinsicHeight(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      OnThread(
-                        child: SizedBox(
-                          height: ((box.maxHeight - 560) * .25).clamp(0, 40),
-                        ),
-                      ),
-                      if (s.finished) _finished(context, s) else _step(s),
-                      // Measured from the bottom, so the snail stays on the
-                      // same ground whatever the step above it says.
-                      Expanded(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minHeight: SnailPath.minHeight,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: math.max(0, box.maxHeight - room),
+                    ),
+                    child: IntrinsicHeight(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          OnThread(
+                            child: SizedBox(
+                              height: ((box.maxHeight - 560) * .25).clamp(
+                                0,
+                                40,
+                              ),
+                            ),
                           ),
-                          child: _path(s),
-                        ),
+                          if (s.busy) _step(s) else _rest(s),
+                          // Measured from the bottom, so the snail stays on the
+                          // same ground whatever the step above it says.
+                          Expanded(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minHeight: SnailPath.minHeight,
+                              ),
+                              child: _path(s, goesOn: next ?? rest.firstOrNull),
+                            ),
+                          ),
+                        ],
                       ),
-                      _then(context, s),
-                    ],
+                    ),
                   ),
-                ),
+                  if (next != null) _suggestion(s, next, rest.firstOrNull),
+                  for (final (i, item) in rest.indexed)
+                    StrandRow(
+                      item,
+                      key: ObjectKey(item),
+                      lag: Arrive.detour,
+                      when: item.time == null ? null : context.hour(item.time!),
+                      before: i == 0 ? next : rest[i - 1],
+                      after: rest.elementAtOrNull(i + 1),
+                      last: i == rest.length - 1,
+                      onTap: () => _open(item),
+                    ),
+                  const SizedBox(height: 28),
+                ],
               ),
             ),
           ),
@@ -100,50 +133,67 @@ class _StrandTodayState extends State<StrandToday> {
     );
   }
 
-  /// Another task is another path, so the snail does not walk back over it.
-  Widget _path(SampleState s) => AnimatedSwitcher(
-    duration: motion(context, Motion.swap),
-    layoutBuilder: (current, previous) =>
-        Stack(fit: StackFit.expand, children: [...previous, ?current]),
-    child: SnailPath(
-      key: ValueKey(s.current),
-      awake: s.running,
-      progress: s.steps.where((step) => step.done).length / s.steps.length,
-      step: s.undo,
-      more: s.steps.where((step) => !step.done).length > 1,
-      goesOn: s.waiting.isNotEmpty,
-    ),
+  /// Starting it brings it up here, so the page goes back to its top.
+  void _open(AgendaItem item) => openStrandTask(
+    context,
+    item,
+    openToday: () {
+      final scroll = PrimaryScrollController.of(context);
+      if (scroll.hasClients) scroll.jumpTo(0);
+    },
   );
+
+  /// Another task is another path, so the snail does not walk back over it.
+  Widget _path(SampleState s, {required AgendaItem? goesOn}) =>
+      AnimatedSwitcher(
+        duration: motion(context, Motion.swap),
+        layoutBuilder: (current, previous) =>
+            Stack(fit: StackFit.expand, children: [...previous, ?current]),
+        child: SnailPath(
+          key: ValueKey(s.current),
+          awake: s.running,
+          progress: s.progress,
+          step: s.undo,
+          more: s.steps.length - s.current.stepsDone > 1,
+          goesOn: goesOn != null,
+        ),
+      );
 
   Widget _step(SampleState s) {
     final c = StrandColors.of(context);
+    final title = context.tr(s.taskTitle);
+    final label = s.steps.length > 1
+        ? context.tr('{0}, {1} of {2}', [
+            title,
+            s.currentIndex + 1,
+            s.steps.length,
+          ])
+        : s.taskTitle == s.nextStep
+        ? null
+        : title;
     return OnThread(
       padding: const EdgeInsets.only(top: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (s.steps.length > 1)
-            _StepsRow(
-              context.tr('{0}, {1} of {2}', [
-                context.tr(s.taskTitle),
-                s.currentIndex + 1,
-                s.steps.length,
-              ]),
-            )
-          else if (s.taskTitle != s.nextStep)
-            _Label(context.tr(s.taskTitle)),
+          // Says where you are and what is next. All of it opens the task.
           Semantics(
             button: true,
             child: InkWell(
-              onTap: () {
-                s.start();
-                strandPush(context, const StrandFocus());
-              },
+              onTap: () => _open(s.current),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(hang, 0, edge, 12),
+                padding: const EdgeInsets.fromLTRB(hang, 10, edge, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (label != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          label,
+                          style: strandType(17, weight: 600, color: c.thread),
+                        ),
+                      ),
                     TextSwap(
                       context.tr(s.nextStep),
                       style: strandType(
@@ -181,17 +231,47 @@ class _StrandTodayState extends State<StrandToday> {
     );
   }
 
-  Widget _finished(BuildContext context, SampleState s) => OnThread(
+  /// Between one task and the next.
+  Widget _rest(SampleState s) => OnThread(
     padding: const EdgeInsets.only(top: 4),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _StepsRow(context.tr('Finished')),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(hang, 0, edge, 12),
-          child: Text(
-            context.tr(s.taskTitle),
-            style: strandType(32, weight: 660, height: 1.2, spacing: -.2),
+        Semantics(
+          button: s.finished,
+          child: InkWell(
+            onTap: s.finished ? () => _open(s.current) : null,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(hang, 10, edge, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (s.finished)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        context.tr('Finished'),
+                        style: strandType(
+                          17,
+                          weight: 600,
+                          color: StrandColors.of(context).thread,
+                        ),
+                      ),
+                    ),
+                  Text(
+                    context.tr(
+                      s.finished ? s.taskTitle : 'Nothing in progress',
+                    ),
+                    style: strandType(
+                      32,
+                      weight: 660,
+                      height: 1.2,
+                      spacing: -.2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
         Padding(
@@ -215,82 +295,31 @@ class _StrandTodayState extends State<StrandToday> {
     ),
   );
 
-  /// What comes after the snail: the next thing with an hour or, once the task
-  /// is finished, one suggestion. Both take the same room, so the snail does
-  /// not move when one replaces the other.
-  Widget _then(BuildContext context, SampleState s) {
-    final next = s.finished ? s.next : s.timed;
-    final room = BoxConstraints(
-      minHeight: _row + MediaQuery.textScalerOf(context).scale(28) + 24,
-    );
-    if (next == null) {
-      final strand = s.waiting.isEmpty ? Strand.none : Strand.ahead;
-      return OnThread(
-        above: strand,
-        below: strand,
-        child: ConstrainedBox(constraints: room),
-      );
-    }
+  static const _line = 52.0;
+
+  /// One thing to go on with, when nothing is in progress.
+  Widget _suggestion(SampleState s, AgendaItem next, AgendaItem? after) {
+    final c = StrandColors.of(context);
     return OnThread(
       lag: Arrive.detour,
       above: Strand.ahead,
-      below: Strand.ahead,
+      below: after == null ? Strand.none : Strand.ahead,
       knot: next.timed ? Knot.time : Knot.ahead,
-      knotY: s.finished
-          ? _row / 2
-          : 14 + MediaQuery.textScalerOf(context).scale(17) * .7,
-      seed: next.title,
-      padding: EdgeInsets.zero,
-      child: ConstrainedBox(
-        constraints: room,
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: s.finished ? _suggestion(s, next) : _timed(next),
-        ),
-      ),
-    );
-  }
-
-  static const _row = 52.0;
-
-  Widget _timed(AgendaItem item) => Semantics(
-    button: true,
-    child: InkWell(
-      onTap: widget.openAgenda,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(hang, 14, edge, 14),
-        child: Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(
-                text: '${item.when}  ',
-                style: strandType(17, weight: 680),
-              ),
-              TextSpan(text: context.tr(item.title)),
-            ],
-          ),
-          style: strandType(17, weight: 520),
-        ),
-      ),
-    ),
-  );
-
-  Widget _suggestion(SampleState s, AgendaItem next) {
-    final c = StrandColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(hang, 0, edge, 0),
+      knotY: _line / 2,
+      seed: next.seed,
+      after: StrandRow.seed(after),
+      padding: const EdgeInsets.fromLTRB(hang, 0, edge, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: _row),
+            constraints: const BoxConstraints(minHeight: _line),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     next.timed
-                        ? context.tr('Next, at {0}', [next.when!])
+                        ? context.tr('Next, at {0}', [context.hour(next.time!)])
                         : context.tr('Next'),
                     style: strandType(16.5, weight: 520, color: c.quiet),
                   ),
@@ -317,57 +346,6 @@ class _StrandTodayState extends State<StrandToday> {
   }
 }
 
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(hang, 12, edge, 6),
-    child: Text(
-      text,
-      style: strandType(
-        17,
-        weight: 600,
-        color: StrandColors.of(context).thread,
-      ),
-    ),
-  );
-}
-
-/// Says where you are. The whole row opens the list of steps.
-class _StepsRow extends StatelessWidget {
-  const _StepsRow(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = StrandColors.of(context);
-    return Semantics(
-      button: true,
-      child: InkWell(
-        onTap: () => strandSheet<void>(context, const _StepsSheet()),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.fromLTRB(hang, 8, edge, 4),
-          child: Row(
-            children: [
-              Flexible(
-                child: Text(
-                  text,
-                  style: strandType(17, weight: 600, color: c.thread),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Icon(PIcon.collapse(context), size: 20, color: c.thread),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _Chip extends StatelessWidget {
   const _Chip(this.label, this.onTap);
   final String label;
@@ -387,70 +365,6 @@ class _Chip extends StatelessWidget {
         textStyle: strandType(16.5, weight: 620, height: 1.25),
       ),
       child: Text(context.tr(label)),
-    );
-  }
-}
-
-/// Every step of the task. Tapping one marks it done, or not done after all.
-class _StepsSheet extends StatelessWidget {
-  const _StepsSheet();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = StrandColors.of(context);
-    final s = SampleScope.of(context);
-    return SingleChildScrollView(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewPaddingOf(context).bottom + 12,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          OnThread(
-            padding: const EdgeInsets.fromLTRB(hang, 24, edge, 10),
-            child: Semantics(
-              header: true,
-              child: Text(
-                context.tr(s.taskTitle),
-                style: strandType(24, weight: 640, height: 1.25),
-              ),
-            ),
-          ),
-          for (final (i, step) in s.steps.indexed)
-            MergeSemantics(
-              child: Semantics(
-                button: true,
-                enabled: true,
-                checked: step.done,
-                child: InkWell(
-                  onTap: () => s.toggle(step),
-                  child: OnThread(
-                    above: i == 0 || s.steps[i - 1].done
-                        ? Strand.done
-                        : Strand.ahead,
-                    below: step.done ? Strand.done : Strand.ahead,
-                    knot: step.done ? Knot.done : Knot.ahead,
-                    knotY: 27,
-                    seed: step.text,
-                    before: i == 0 ? null : s.steps[i - 1].text,
-                    after: s.steps.elementAtOrNull(i + 1)?.text,
-                    onSheet: true,
-                    padding: const EdgeInsets.fromLTRB(hang, 15, edge, 15),
-                    child: Text(
-                      context.tr(step.text),
-                      style: strandType(
-                        18,
-                        weight: 520,
-                        height: 1.35,
-                        color: step.done ? c.quiet : c.ink,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

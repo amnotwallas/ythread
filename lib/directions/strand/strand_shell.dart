@@ -6,16 +6,21 @@ import '../../prototype/strings.dart';
 import 'strand_agenda.dart';
 import 'strand_arrive.dart';
 import 'strand_dock.dart';
+import 'strand_flow.dart';
 import 'strand_icons.dart';
-import 'strand_inbox.dart';
+import 'strand_reminders.dart';
 import 'strand_settings.dart';
 import 'strand_style.dart';
 import 'strand_thread.dart';
 import 'strand_today.dart';
 
+/// A sheet to open at once, for a direct launch.
+enum StrandOpen { none, capture, unstuck }
+
 class StrandShell extends StatefulWidget {
-  const StrandShell({super.key, this.tab = 0});
+  const StrandShell({super.key, this.tab = 0, this.open = StrandOpen.none});
   final int tab;
+  final StrandOpen open;
 
   @override
   State<StrandShell> createState() => _StrandShellState();
@@ -29,10 +34,7 @@ class _StrandShellState extends State<StrandShell>
   /// was there. Someone may leave before it has arrived.
   int? _from;
   double _there = 1;
-  ShellFlight? _flight;
 
-  final _dock = GlobalKey();
-  final _shells = ShellPlaces();
   final _scroll = [for (var i = 0; i < 3; i++) ScrollController()];
 
   late final _clock =
@@ -41,13 +43,25 @@ class _StrandShellState extends State<StrandShell>
           if (status == AnimationStatus.completed) setState(_settle);
         });
 
-  void _settle() {
-    _from = null;
-    _flight = null;
+  void _settle() => _from = null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.open == StrandOpen.none) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // The keyboard only opens once the window itself has focus.
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      if (!mounted) return;
+      await (widget.open == StrandOpen.capture
+          ? showStrandCapture(context)
+          : showStrandUnstuck(context));
+    });
   }
 
   void _go(int to) {
     if (to == tab) return _toTop();
+    SampleScope.of(context).leave(reminders: tab == 2);
     if (reduceMotion(context)) {
       _clock.value = 1;
       return setState(() {
@@ -56,7 +70,6 @@ class _StrandShellState extends State<StrandShell>
       });
     }
     setState(() {
-      _flight = _fly(to);
       _there = Arrive.words(_clock.value);
       _from = tab;
       tab = to;
@@ -70,26 +83,6 @@ class _StrandShellState extends State<StrandShell>
     reduceMotion(context)
         ? scroll.jumpTo(0)
         : scroll.animateTo(0, duration: Motion.resize, curve: Motion.ease);
-  }
-
-  /// The shell only travels when both ends can be seen.
-  ShellFlight? _fly(int to) {
-    if (tab + to != 1) return null;
-    final today = _shells.today?.call(), agenda = _shells.agenda?.call();
-    if (today == null || agenda == null) return null;
-    final top = MediaQuery.viewPaddingOf(context).top + 56;
-    final bottom =
-        MediaQuery.sizeOf(context).height - _dock.currentContext!.size!.height;
-    for (final place in [today, agenda]) {
-      if (place.at.dy < top || place.at.dy > bottom) return null;
-    }
-    return ShellFlight(
-      today: today,
-      agenda: agenda,
-      // Turning back half way starts from there.
-      from: _flight?.at(_clock.value) ?? 1.0 - tab,
-      to: to == 0 ? 1 : 0,
-    );
   }
 
   @override
@@ -124,15 +117,12 @@ class _StrandShellState extends State<StrandShell>
                       ),
                 child: Arrive(
                   clock: here ? _clock : kAlwaysCompleteAnimation,
-                  shells: _shells,
-                  flies: _flight != null,
-                  leaves: !here,
                   child: PrimaryScrollController(
                     controller: _scroll[i],
                     child: switch (i) {
-                      0 => StrandToday(openAgenda: () => _go(1)),
+                      0 => const StrandToday(),
                       1 => StrandAgenda(openToday: () => _go(0)),
-                      _ => const StrandInbox(),
+                      _ => StrandReminders(openToday: () => _go(0)),
                     },
                   ),
                 ),
@@ -152,7 +142,7 @@ class _StrandShellState extends State<StrandShell>
       child: Scaffold(
         extendBody: true,
         resizeToAvoidBottomInset: false,
-        bottomNavigationBar: StrandDock(key: _dock, index: tab, onSelect: _go),
+        bottomNavigationBar: StrandDock(index: tab, onSelect: _go),
         body: Stack(
           children: [
             Column(
@@ -160,7 +150,7 @@ class _StrandShellState extends State<StrandShell>
                 StrandHeader(switch (tab) {
                   0 => s.date,
                   1 => 'Agenda',
-                  _ => 'Inbox',
+                  _ => 'Reminders',
                 }),
                 Expanded(
                   child: Stack(
@@ -175,18 +165,6 @@ class _StrandShellState extends State<StrandShell>
                 ),
               ],
             ),
-            if (_flight case final flight?)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: ShellFlightPainter(
-                      StrandColors.of(context),
-                      _clock,
-                      flight,
-                    ),
-                  ),
-                ),
-              ),
           ],
         ),
       ),
@@ -224,7 +202,7 @@ class StrandHeader extends StatelessWidget {
             color: StrandColors.of(context).ink,
           ),
           label: context.tr('Settings'),
-          onTap: () => strandPush(context, const StrandSettings()),
+          onTap: () => strandPush<void>(context, const StrandSettings()),
         ),
       ],
     ),

@@ -102,13 +102,7 @@ class StrandSettings extends StatelessWidget {
                 children: [
                   Expanded(child: label),
                   const SizedBox(width: 12),
-                  Switch.adaptive(
-                    value: value,
-                    onChanged: onChanged,
-                    activeTrackColor: c.thread,
-                    inactiveThumbColor: isIOS(context) ? null : c.quiet,
-                    inactiveTrackColor: c.rule,
-                  ),
+                  StrandSwitch(value: value, onChanged: onChanged),
                 ],
               ),
             ),

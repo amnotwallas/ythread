@@ -12,8 +12,8 @@ enum StrandGlyph {
   /// The thread with its knots, as in the list itself.
   agenda,
 
-  /// A thought branching off.
-  inbox,
+  /// A bell, with a dot while something is new.
+  reminders,
   settings,
   add,
 }
@@ -25,7 +25,7 @@ class StrandIcon extends StatelessWidget {
     required this.color,
     this.size = 26,
     this.bold = false,
-    this.tip = 1,
+    this.dot,
   });
 
   final StrandGlyph glyph;
@@ -35,26 +35,26 @@ class StrandIcon extends StatelessWidget {
   /// The place you are in.
   final bool bold;
 
-  /// Size of the thought at the end of [StrandGlyph.inbox].
-  final double tip;
+  /// What the dot is cut out of. Null for no dot.
+  final Color? dot;
 
   @override
   Widget build(BuildContext context) {
     final c = StrandColors.of(context);
     return CustomPaint(
       size: Size.square(size),
-      painter: _GlyphPainter(glyph, color, c.branch, bold, tip),
+      painter: _GlyphPainter(glyph, color, c.branch, bold, dot),
     );
   }
 }
 
 /// All shapes sit on a 24 by 24 grid.
 class _GlyphPainter extends CustomPainter {
-  const _GlyphPainter(this.glyph, this.color, this.branch, this.bold, this.tip);
+  const _GlyphPainter(this.glyph, this.color, this.branch, this.bold, this.dot);
   final StrandGlyph glyph;
   final Color color, branch;
   final bool bold;
-  final double tip;
+  final Color? dot;
 
   static const _middle = Offset(12, 12);
 
@@ -71,6 +71,14 @@ class _GlyphPainter extends CustomPainter {
         ),
     ], false);
   }
+
+  static final _bell = Path()
+    ..moveTo(4.5, 17)
+    ..cubicTo(7, 15, 6.2, 12, 6.4, 9.6)
+    ..cubicTo(6.8, 6, 9, 4, 12, 4)
+    ..cubicTo(15, 4, 17.2, 6, 17.6, 9.6)
+    ..cubicTo(17.8, 12, 17, 15, 19.5, 17)
+    ..close();
 
   static Path _cog() => Path()
     ..addPolygon([
@@ -95,8 +103,8 @@ class _GlyphPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 24);
     final fill = Paint()..color = color;
-    Paint stroke(double width, [Color? other]) => Paint()
-      ..color = other ?? color
+    Paint stroke(double width) => Paint()
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = width
       ..strokeCap = StrokeCap.round
@@ -123,24 +131,17 @@ class _GlyphPainter extends CustomPainter {
             stroke(bold ? 3 : 2.6),
           );
         }
-      case StrandGlyph.inbox:
-        canvas.translate(-.6, 0);
-        canvas.drawLine(
-          const Offset(6, 2.5),
-          const Offset(6, 21.5),
-          stroke(bold ? 3 : 2.6),
-        );
-        canvas.drawPath(
-          Path()
-            ..moveTo(6, 4.5)
-            ..cubicTo(6.3, 10, 9.5, 12.5, 14.5, 12.5),
-          stroke(2.6, branch),
-        );
-        canvas.drawCircle(
-          const Offset(16.8, 12.5),
-          3.8 * tip,
-          Paint()..color = branch,
-        );
+      case StrandGlyph.reminders:
+        final line = stroke(bold ? 2.8 : 2.4);
+        canvas
+          ..drawPath(_bell, line)
+          ..drawLine(const Offset(10.6, 21), const Offset(13.4, 21), line);
+        if (dot case final around?) {
+          const at = Offset(18.6, 5);
+          canvas
+            ..drawCircle(at, 5.4, Paint()..color = around)
+            ..drawCircle(at, 3.9, Paint()..color = branch);
+        }
       case StrandGlyph.settings:
         canvas.drawPath(_gear, stroke(2.2));
         canvas.drawCircle(_middle, 2.7, stroke(2.2));
@@ -164,5 +165,5 @@ class _GlyphPainter extends CustomPainter {
       old.color != color ||
       old.branch != branch ||
       old.bold != bold ||
-      old.tip != tip;
+      old.dot != dot;
 }

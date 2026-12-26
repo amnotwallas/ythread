@@ -73,7 +73,7 @@ abstract final class LiveSnail {
   static void paint(
     Canvas canvas, {
     required Color thread,
-    required Color? shell,
+    required Color shell,
     required SnailMood mood,
     double shellAt = shellX,
   }) {
@@ -102,15 +102,13 @@ abstract final class LiveSnail {
       return Offset(p.dx + behind * weight, math.min(p.dy, ground));
     }
 
-    if (shell != null) {
-      canvas
-        ..save()
-        ..translate(shellAt, ground - back)
-        ..rotate(roll)
-        ..scale(1 + swell);
-      Snail.shell(canvas, shell);
-      canvas.restore();
-    }
+    canvas
+      ..save()
+      ..translate(shellAt, ground - back)
+      ..rotate(roll)
+      ..scale(1 + swell);
+    Snail.shell(canvas, shell);
+    canvas.restore();
 
     final body = Path();
     final first = point(0);

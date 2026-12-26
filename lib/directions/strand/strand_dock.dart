@@ -12,7 +12,7 @@ import 'strand_icons.dart';
 import 'strand_style.dart';
 
 /// The one piece at the bottom of the app: the step you are on, the three
-/// places, and a way to set a thought aside. Each keeps its position, so the
+/// places, and a way to write something down. Each keeps its position, so the
 /// hand learns it once.
 class StrandDock extends StatelessWidget {
   const StrandDock({super.key, required this.index, required this.onSelect});
@@ -98,7 +98,8 @@ class StrandDock extends StatelessWidget {
                             child: _Places(
                               index: index,
                               onSelect: onSelect,
-                              waiting: s.captures.length,
+                              things: s.agenda.length,
+                              unseen: s.unseen,
                             ),
                           ),
                           const SizedBox(width: 6),
@@ -162,11 +163,11 @@ class _ActionState extends State<_Action> {
     if (widget.index != 0) {
       child = _Step(
         onTap: () => _act(() {
-          if (!s.finished) s.start();
+          if (s.busy) s.start();
           widget.onSelect(0);
         }),
       );
-    } else if (s.finished) {
+    } else if (!s.busy) {
       child = next == null
           ? main('Go to Agenda', null, () => widget.onSelect(1))
           : main('Start', PIcon.play(context), () => s.begin(next));
@@ -206,11 +207,12 @@ class _Step extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = StrandColors.of(context);
     final s = SampleScope.of(context);
-    final paused = !s.running && !s.finished;
+    final paused = s.busy && !s.running;
     final (state, text) = switch (s) {
       _ when paused => ('Paused', s.nextStep),
       _ when s.running => ('Now', s.nextStep),
-      _ => ('Finished', s.taskTitle),
+      _ when s.finished => ('Finished', s.taskTitle),
+      _ => ('Now', 'Nothing in progress'),
     };
     return Semantics(
       button: true,
@@ -278,13 +280,17 @@ class _Places extends StatelessWidget {
   const _Places({
     required this.index,
     required this.onSelect,
-    required this.waiting,
+    required this.things,
+    required this.unseen,
   });
   final int index;
   final ValueChanged<int> onSelect;
 
-  /// Thoughts in the inbox. The icon answers when one arrives.
-  final int waiting;
+  /// How many things there are to do. Agenda answers when one is added.
+  final int things;
+
+  /// A reminder came and nobody has looked.
+  final bool unseen;
 
   @override
   Widget build(BuildContext context) {
@@ -299,7 +305,9 @@ class _Places extends StatelessWidget {
         child: Semantics(
           button: true,
           selected: on,
-          label: label,
+          label: glyph == StrandGlyph.reminders && unseen
+              ? context.tr('{0}, something new', [label])
+              : label,
           excludeSemantics: true,
           child: InkWell(
             onTap: () => onSelect(i),
@@ -309,10 +317,17 @@ class _Places extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (glyph == StrandGlyph.inbox)
-                    _InboxIcon(color: color, bold: on, waiting: waiting)
-                  else
-                    StrandIcon(glyph, color: color, bold: on),
+                  _Swell(
+                    things: glyph == StrandGlyph.agenda ? things : 0,
+                    child: StrandIcon(
+                      glyph,
+                      color: color,
+                      bold: on,
+                      dot: glyph == StrandGlyph.reminders && unseen && !on
+                          ? c.raised
+                          : null,
+                    ),
+                  ),
                   const SizedBox(height: 3),
                   Text(
                     label,
@@ -360,7 +375,7 @@ class _Places extends StatelessWidget {
             children: [
               place(0, 'Today', StrandGlyph.today),
               place(1, 'Agenda', StrandGlyph.agenda),
-              place(2, 'Inbox', StrandGlyph.inbox),
+              place(2, 'Reminders', StrandGlyph.reminders),
             ],
           ),
         ],
@@ -369,32 +384,26 @@ class _Places extends StatelessWidget {
   }
 }
 
-/// The tip swells once when a thought is kept.
-class _InboxIcon extends StatefulWidget {
-  const _InboxIcon({
-    required this.color,
-    required this.bold,
-    required this.waiting,
-  });
-  final Color color;
-  final bool bold;
-  final int waiting;
+/// Swells once when there is one more of [things].
+class _Swell extends StatefulWidget {
+  const _Swell({required this.things, required this.child});
+  final int things;
+  final Widget child;
 
   @override
-  State<_InboxIcon> createState() => _InboxIconState();
+  State<_Swell> createState() => _SwellState();
 }
 
-class _InboxIconState extends State<_InboxIcon>
-    with SingleTickerProviderStateMixin {
+class _SwellState extends State<_Swell> with SingleTickerProviderStateMixin {
   late final _c = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 700),
   );
 
   @override
-  void didUpdateWidget(_InboxIcon old) {
+  void didUpdateWidget(_Swell old) {
     super.didUpdateWidget(old);
-    if (widget.waiting > old.waiting && !reduceMotion(context)) {
+    if (widget.things > old.things && !reduceMotion(context)) {
       _c.forward(from: 0);
     }
   }
@@ -406,14 +415,11 @@ class _InboxIconState extends State<_InboxIcon>
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _c,
-    builder: (_, _) => StrandIcon(
-      StrandGlyph.inbox,
-      color: widget.color,
-      bold: widget.bold,
-      tip: 1 + .7 * math.sin(math.pi * _c.value),
+  Widget build(BuildContext context) => ScaleTransition(
+    scale: _c.drive(
+      Animatable.fromCallback((t) => 1 + .2 * math.sin(math.pi * t)),
     ),
+    child: widget.child,
   );
 }
 
@@ -425,7 +431,7 @@ class _CaptureButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = StrandColors.of(context);
     return _Square(
-      label: 'Capture a thought',
+      label: 'Write something down',
       color: c.branchWash,
       onTap: () => showStrandCapture(context),
       child: StrandIcon(StrandGlyph.add, size: 28, color: c.branch),

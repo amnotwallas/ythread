@@ -35,7 +35,7 @@ class _PrototypeAppState extends State<PrototypeApp> {
   /// Screens that are normally pushed get their parent underneath, so a direct
   /// launch still has a working back button.
   List<Route<void>> _initialRoutes(String name) => [
-    if (name == '/settings' || name == '/overwhelmed')
+    if (const ['/settings', '/overwhelmed', '/task'].contains(name))
       _route(const RouteSettings(name: '/today')),
     _route(RouteSettings(name: name)),
   ];

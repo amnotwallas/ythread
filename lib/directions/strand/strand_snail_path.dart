@@ -190,20 +190,9 @@ class _SnailPathState extends State<SnailPath> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  ShellPlace? _shell() {
-    if (!mounted) return null;
-    final box = context.findRenderObject()! as RenderBox;
-    final at = _Route(box.size, _place);
-    return (
-      at: box.localToGlobal(Offset(at.shell, at.y)),
-      scale: SnailPathPainter.scale,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final arrive = Arrive.of(context);
-    arrive?.shells.today = _shell;
     return GestureDetector(
       // A small answer, not an action, so screen readers skip it.
       excludeFromSemantics: true,
@@ -214,7 +203,7 @@ class _SnailPathState extends State<SnailPath> with TickerProviderStateMixin {
         builder: (context, _) {
           final m = _mood;
           final t = arrive?.clock.value ?? Arrive.settled;
-          // It looks out once its shell is back.
+          // It looks out once it is there.
           final out = Arrive.looksOut(t);
           return CustomPaint(
             size: Size.infinite,
@@ -231,7 +220,6 @@ class _SnailPathState extends State<SnailPath> with TickerProviderStateMixin {
               ),
               goesOn: widget.goesOn,
               since: t,
-              shellAway: arrive?.shellAway ?? false,
             ),
           );
         },
@@ -272,12 +260,10 @@ class SnailPathPainter extends CustomPainter {
     this.mood, {
     required this.goesOn,
     this.since = Arrive.settled,
-    this.shellAway = false,
   });
 
   /// Seconds since someone came to Today.
   final double since;
-  final bool shellAway;
   final StrandColors c;
   final SnailPlace place;
   final SnailMood mood;
@@ -378,7 +364,7 @@ class SnailPathPainter extends CustomPainter {
     LiveSnail.paint(
       canvas,
       thread: c.thread,
-      shell: shellAway ? null : c.branch,
+      shell: c.branch,
       shellAt: LiveSnail.shellX + (at.front - at.shell) / scale,
       mood: mood,
     );
@@ -391,8 +377,7 @@ class SnailPathPainter extends CustomPainter {
       o.place != place ||
       o.mood != mood ||
       o.goesOn != goesOn ||
-      o.since != since ||
-      o.shellAway != shellAway;
+      o.since != since;
 }
 
 /// The shell gives a little under the finger.

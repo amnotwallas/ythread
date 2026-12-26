@@ -1,17 +1,17 @@
 import 'dart:math' show max;
 
+import 'package:flutter/cupertino.dart' show CupertinoDatePicker;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ythread/app.dart';
-import 'package:ythread/directions/strand/strand_arrive.dart';
-import 'package:ythread/directions/strand/strand_inbox.dart';
 import 'package:ythread/directions/strand/strand_live_snail.dart';
 import 'package:ythread/directions/strand/strand_opening.dart';
 import 'package:ythread/directions/strand/strand_snail_path.dart';
 import 'package:ythread/directions/strand/strand_style.dart';
+import 'package:ythread/directions/strand/strand_when.dart';
 import 'package:ythread/prototype/review_home.dart';
 import 'package:ythread/prototype/sample_state.dart';
 import 'package:ythread/prototype/strings.dart';
@@ -48,6 +48,12 @@ Future<void> _open(
   await t.pump(const Duration(milliseconds: 800));
   await t.pumpAndSettle(const Duration(milliseconds: 50));
 }
+
+SampleState _state(WidgetTester t) =>
+    SampleScope.of(t.element(find.byType(Scaffold).last));
+
+AgendaItem _item(WidgetTester t, String title) =>
+    _state(t).agenda.singleWhere((item) => item.title == title);
 
 double _contrast(Color a, Color b) {
   final x = a.computeLuminance(), y = b.computeLuminance();
@@ -95,26 +101,55 @@ void main() {
     });
   }
 
-  testWidgets('capturing a thought keeps the active step', (t) async {
+  testWidgets('writing something down keeps the active step', (t) async {
     const step = 'Find the old passport in the blue folder';
-    await _open(t, '/focus');
-    expect(find.text(step), findsWidgets);
-    await t.tap(find.text('Capture'));
+    final add = find.bySemanticsLabel('Write something down');
+    await _open(t, '/today');
+    for (final (text, choice, section) in [
+      ('Call the bank', null, Section.ideas),
+      ('Buy bread', 'Today', Section.today),
+      ('Return the books', 'Tomorrow', Section.upcoming),
+    ]) {
+      await t.tap(add);
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), text);
+      if (choice != null) {
+        await t.tap(find.widgetWithText(StrandChoice, choice));
+      }
+      await t.tap(find.text('Keep it'));
+      await t.pumpAndSettle();
+      expect(_item(t, text).section, section);
+      expect(find.text(step), findsOneWidget);
+    }
+    // Nothing written, nothing kept.
+    final before = _state(t).agenda.length;
+    await t.tap(add);
     await t.pumpAndSettle();
-    await t.enterText(find.byType(TextField), 'Call the bank');
     await t.tap(find.text('Keep it'));
     await t.pumpAndSettle();
-    expect(find.text(step), findsWidgets);
-    expect(find.textContaining('1 thought kept'), findsOneWidget);
+    expect(_state(t).agenda, hasLength(before));
+
+    // Another day comes from the month.
+    await t.tap(add);
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'See the exhibition');
+    await t.tap(find.text('Another day'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('30'));
+    await t.pumpAndSettle();
+    expect(find.text('Wed, Dec 30'), findsOneWidget);
+    await t.tap(find.text('Keep it'));
+    await t.pumpAndSettle();
+    expect(_item(t, 'See the exhibition').day, DateTime(2026, 12, 30));
   });
 
   testWidgets('tap targets are large enough and labelled', (t) async {
     final handle = t.ensureSemantics();
     for (final route in [
       'today',
-      'focus',
       'agenda',
-      'inbox',
+      'task',
+      'reminders',
       'settings',
       'onboarding',
       'onboarding-3',
@@ -224,9 +259,9 @@ void main() {
   testWidgets('the bottom piece keeps its place, and stays out of Settings', (
     t,
   ) async {
-    final capture = find.bySemanticsLabel('Capture a thought');
+    final capture = find.bySemanticsLabel('Write something down');
     final places = <Rect>{};
-    for (final route in ['today', 'agenda', 'inbox']) {
+    for (final route in ['today', 'agenda', 'reminders']) {
       await _open(t, '/$route');
       places.add(t.getRect(capture.hitTestable().last));
       await t.pumpWidget(const SizedBox());
@@ -241,26 +276,20 @@ void main() {
     t,
   ) async {
     await _open(t, '/today');
-    await t.tap(find.text('Inbox'));
+    await t.tap(find.text('Reminders'));
+    await t.pumpAndSettle();
+    expect(find.text('Coming up'), findsOneWidget);
+    await t.tap(find.text('Agenda'));
     await t.pumpAndSettle();
     expect(find.text('Reply to Ana about Saturday'), findsOneWidget);
-    await t.tap(find.bySemanticsLabel('Capture a thought'));
-    await t.pumpAndSettle();
-    await t.enterText(find.byType(TextField), 'Call the bank');
-    await t.tap(find.text('Keep it'));
-    await t.pumpAndSettle();
-    expect(find.text('Call the bank').hitTestable(), findsOneWidget);
+    // What is for today is only in Today.
+    expect(find.text('Send the invoice to Marta'), findsNothing);
     await t.tap(find.text('Paused'));
     await t.pumpAndSettle();
     expect(find.text('Step done'), findsOneWidget);
   });
 
   group('going from one place to another', () {
-    Finder painted(Type painter) => find.byWidgetPredicate(
-      (w) => w is CustomPaint && w.painter.runtimeType == painter,
-    );
-    final shell = painted(ShellFlightPainter);
-
     testWidgets('finds each place as it was left', (t) async {
       await _open(t, '/agenda');
       await t.tap(find.text('Someday'));
@@ -270,7 +299,7 @@ void main() {
       final row = find.text('Learn to sharpen kitchen knives');
       final at = t.getTopLeft(row);
 
-      await t.tap(find.text('Inbox'));
+      await t.tap(find.text('Reminders'));
       await t.pumpAndSettle();
       expect(row, findsNothing);
       await t.tap(find.text('Agenda').last);
@@ -283,23 +312,19 @@ void main() {
       expect(t.getTopLeft(row).dy, greaterThan(at.dy));
     });
 
-    testWidgets('carries the shell between Today and Agenda', (t) async {
+    testWidgets('can be used before the thread has settled', (t) async {
       await _open(t, '/today');
       await t.tap(find.text('Agenda'));
       await t.pump();
-      await t.pump(const Duration(milliseconds: 100));
-      expect(shell, findsOneWidget);
-      // Words are ready well before the thread has settled.
-      await t.pump(const Duration(milliseconds: 110));
-      await t.tap(find.text('Water the balcony plants'));
+      await t.pump(const Duration(milliseconds: 210));
+      await t.tap(find.text('Pay rent'));
       await t.pumpAndSettle();
       expect(find.text('Already done'), findsOneWidget);
-      expect(shell, findsNothing);
     });
 
     testWidgets('keeps up with quick taps', (t) async {
       await _open(t, '/today');
-      for (final place in ['Agenda', 'Today', 'Inbox', 'Agenda', 'Today']) {
+      for (final place in ['Agenda', 'Today', 'Reminders', 'Agenda', 'Today']) {
         await t.tap(find.text(place).last);
         await t.pump();
         await t.pump(const Duration(milliseconds: 60));
@@ -308,7 +333,6 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Resume'), findsOneWidget);
       expect(find.byType(ListView), findsNothing);
-      expect(shell, findsNothing);
     });
 
     testWidgets('is immediate with reduced motion', (t) async {
@@ -317,7 +341,6 @@ void main() {
       await _open(t, '/today');
       await t.tap(find.text('Agenda'));
       await t.pump();
-      expect(shell, findsNothing);
       expect(find.text('Upcoming'), findsOneWidget);
       expect(find.text('I’m stuck'), findsNothing);
     });
@@ -369,6 +392,7 @@ void main() {
     }
     await t.pump(const Duration(seconds: 1));
     expect(find.text('Finished'), findsOneWidget);
+    expect(find.text('Next, at 5:00 PM'), findsOneWidget);
     expect(find.text('Send the invoice to Marta'), findsOneWidget);
     final chip = t.getRect(find.text('Choose another'));
     await t.tap(find.text('Choose another'));
@@ -426,13 +450,23 @@ void main() {
     expect(find.text('Step done'), findsOneWidget);
   });
 
-  testWidgets('a step can be marked and unmarked from the list', (t) async {
-    await _open(t, '/today');
-    await t.tap(find.text('Renew passport, 2 of 4'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Check which documents are needed'));
-    await t.pumpAndSettle();
-    expect(find.text('Renew passport, 1 of 4'), findsOneWidget);
+  testWidgets('the rest of today is further down', (t) async {
+    for (final size in [const Size(412, 915), const Size(360, 640)]) {
+      await _open(t, '/today', size: size);
+      final last = find.text('Take out the trash');
+      expect(last.hitTestable(), findsNothing, reason: '$size');
+      await t.drag(find.text('I’m stuck'), const Offset(0, -900));
+      await t.pumpAndSettle();
+      expect(last.hitTestable(), findsOneWidget, reason: '$size');
+      // Starting one brings it to the top.
+      await t.tap(last);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Start'));
+      await t.pumpAndSettle();
+      expect(last.hitTestable(), findsOneWidget);
+      expect(find.text('Step done'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    }
   });
 
   group('the snail on Today', () {
@@ -574,184 +608,280 @@ void main() {
     });
   });
 
-  testWidgets('a task in Agenda opens before anything happens to it', (
-    t,
-  ) async {
-    await _open(t, '/agenda');
-    const plants = 'Water the balcony plants';
-    bool struck() =>
-        t.widget<Text>(find.text(plants)).style!.decoration ==
+  group('a task', () {
+    const slides = 'Slides for the project review';
+    Finder field(String text) => find.widgetWithText(TextField, text);
+    bool struck(WidgetTester t, String title) =>
+        t.widget<Text>(find.text(title)).style!.decoration ==
         TextDecoration.lineThrough;
-    await t.tap(find.text(plants));
-    await t.pumpAndSettle();
-    expect(find.text('Every 3 days'), findsOneWidget);
-    await t.tap(find.text('Already done'));
-    await t.pumpAndSettle();
-    expect(struck(), isTrue);
-    await t.tap(find.text(plants));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Mark as not done'));
-    await t.pumpAndSettle();
-    expect(struck(), isFalse);
 
-    // Without a date it is wound up with the rest.
-    await t.tap(find.text(plants));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Leave for someday'));
-    await t.pumpAndSettle();
-    expect(find.text(plants), findsNothing);
-    await t.tap(find.text('Someday'));
-    await t.pumpAndSettle();
-    expect(find.text(plants), findsOneWidget);
-    await t.tap(find.text('Someday'));
-    await t.pumpAndSettle();
-    expect(find.text(plants), findsNothing);
-  });
-
-  testWidgets('starting a task in Agenda leads to Today and puts it first', (
-    t,
-  ) async {
-    await _open(t, '/agenda');
-    await t.tap(find.text('Pay rent'));
-    await t.pumpAndSettle();
-    expect(find.text('Fri 1 Jan, every month, important'), findsOneWidget);
-    await t.tap(find.text('Start'));
-    await t.pumpAndSettle();
-    expect(find.text('Pay rent'), findsOneWidget);
-    expect(find.text('Step done'), findsOneWidget);
-    await t.tap(find.text('Agenda'));
-    await t.pumpAndSettle();
-    final rows = [
-      for (final title in ['Pay rent', 'Renew passport'])
-        t.getTopLeft(find.text(title).hitTestable().first).dy,
-    ];
-    expect(rows.first, lessThan(rows.last));
-  });
-
-  testWidgets('the sheet of a task fits small and enlarged-text screens', (
-    t,
-  ) async {
-    for (final language in ['en', 'es']) {
-      for (final (size, text) in [
-        (const Size(360, 640), 1.0),
-        (const Size(360, 740), 1.6),
-      ]) {
-        await _open(t, '/agenda', size: size, text: text, language: language);
-        final es = language == 'es';
-        final someday = find.text(es ? 'Algún día' : 'Someday');
-        await t.scrollUntilVisible(someday, 200);
-        await t.pumpAndSettle();
-        await t.drag(find.byType(ListView), const Offset(0, -2000));
-        await t.pumpAndSettle();
-        await t.tap(someday);
-        await t.pumpAndSettle();
-        await t.scrollUntilVisible(
-          find.text(es ? 'Pagar la renta' : 'Pay rent').hitTestable(),
-          -100,
-        );
-        await t.pumpAndSettle();
-        await t.tap(find.text(es ? 'Pagar la renta' : 'Pay rent'));
-        await t.pumpAndSettle();
-        expect(t.takeException(), isNull, reason: '$size x$text $language');
-        expect(
-          find.text(es ? 'Ya está hecha' : 'Already done'),
-          findsOneWidget,
-        );
-        await t.pumpWidget(const SizedBox());
-      }
-    }
-    expect(missingStrings, isEmpty);
-  });
-
-  group('a thought in Inbox', () {
-    const thought = 'Reply to Ana about Saturday';
-    SampleState state(WidgetTester t) =>
-        SampleScope.of(t.element(find.byType(StrandInbox)));
-    Future<void> choose(WidgetTester t, String choice) async {
-      await t.tap(find.text(thought));
+    testWidgets('opens before anything happens to it', (t) async {
+      await _open(t, '/agenda');
+      await t.tapAt(Offset(400, t.getCenter(find.text('Pay rent')).dy));
       await t.pumpAndSettle();
-      await t.tap(find.text(choice));
+      expect(find.text('Fri, Jan 1, 9:00 AM'), findsOneWidget);
+      await t.tap(find.text('Already done'));
       await t.pumpAndSettle();
-    }
-
-    testWidgets('opens anywhere on its row, and nothing happens to it yet', (
-      t,
-    ) async {
-      await _open(t, '/inbox');
-      await t.tapAt(Offset(400, t.getCenter(find.text(thought)).dy));
+      expect(struck(t, 'Pay rent'), isTrue);
+      await t.tap(find.text('Pay rent'));
       await t.pumpAndSettle();
-      expect(find.text('Make it a task'), findsOneWidget);
-      expect(find.text('Add to Renew passport'), findsOneWidget);
-      await t.tapAt(const Offset(200, 100));
+      await t.tap(find.text('Mark as not done'));
       await t.pumpAndSettle();
-      expect(state(t).captures, hasLength(3));
-      expect(find.text('Undo'), findsNothing);
+      await t.tap(find.byTooltip('Close'));
+      await t.pumpAndSettle();
+      expect(struck(t, 'Pay rent'), isFalse);
     });
 
-    testWidgets('can be sorted and taken back, and the list stays still', (
+    testWidgets('takes steps, one after another', (t) async {
+      await _open(t, '/agenda');
+      await t.tap(find.text('Pay rent'));
+      await t.pumpAndSettle();
+      final add = field('Add a step');
+      await t.tap(add);
+      for (final step in ['Find the account number', 'Send the transfer']) {
+        await t.enterText(add, step);
+        await t.testTextInput.receiveAction(TextInputAction.next);
+        await t.pumpAndSettle();
+      }
+      // The line stays open: the next one needs no other tap.
+      t.testTextInput.enterText('Keep the receipt');
+      await t.pumpAndSettle();
+      expect(field('Keep the receipt'), findsOneWidget);
+      // Closing keeps what was still being written.
+      await t.tap(find.byTooltip('Close'));
+      await t.pumpAndSettle();
+      final rent = _item(t, 'Pay rent');
+      expect(rent.note, isEmpty);
+      expect(rent.steps.removeLast().text, 'Keep the receipt');
+      await t.tap(find.text('Pay rent'));
+      await t.pumpAndSettle();
+      expect(
+        [for (final step in rent.steps) step.text],
+        ['Find the account number', 'Send the transfer'],
+      );
+
+      // Words change where they are, and a step left empty goes.
+      await t.enterText(field('Find the account number'), 'Ask for the number');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      expect(rent.steps.first.text, 'Ask for the number');
+      await t.enterText(field('Send the transfer'), '');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      expect(rent.steps, hasLength(1));
+
+      // The loop marks it. The last one finishes the task.
+      await t.tapAt(Offset(30, t.getCenter(field('Ask for the number')).dy));
+      await t.pumpAndSettle();
+      expect(rent.steps.single.done, isTrue);
+      expect(find.text('Mark as not done'), findsOneWidget);
+    });
+
+    testWidgets('can be renamed, but not left without a name', (t) async {
+      await _open(t, '/agenda');
+      await t.tap(find.text('Pay rent'));
+      await t.pumpAndSettle();
+      final rent = _item(t, 'Pay rent');
+      await t.enterText(field('Pay rent'), 'Pay the rent');
+      await t.enterText(field('Pay the rent'), '');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      expect(rent.title, 'Pay the rent');
+      expect(field('Pay the rent'), findsOneWidget);
+      await t.enterText(field('Add a note'), 'Ask for the receipt');
+      expect(rent.note, 'Ask for the receipt');
+    });
+
+    testWidgets('gets a day, an hour and a reminder', (t) async {
+      await _open(t, '/agenda');
+      await t.tap(find.text('Buy printer paper'));
+      await t.pumpAndSettle();
+      final item = _item(t, 'Buy printer paper');
+      await t.tap(find.text('Add a date'));
+      await t.pumpAndSettle();
+      // Days that are gone cannot be chosen.
+      await t.tap(find.text('10'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Next month'));
+      await t.pumpAndSettle();
+      final done = t.getRect(find.text('Done'));
+      await t.tap(find.text('12'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Remind me'));
+      await t.pumpAndSettle();
+      expect(find.text('9:00 AM'), findsOneWidget);
+      // The hour takes the place of the month; nothing else moves.
+      await t.tap(find.text('Time'));
+      await t.pumpAndSettle();
+      expect(find.byType(CupertinoDatePicker), findsOneWidget);
+      expect(find.byType(StrandMonth), findsNothing);
+      expect(t.getRect(find.text('Done')), done);
+      expect(item.day, isNull);
+      await t.tap(find.text('Done'));
+      await t.pumpAndSettle();
+      expect(find.text('Tue, Jan 12, 9:00 AM'), findsOneWidget);
+      expect(_state(t).coming, contains(item));
+
+      // Someday has no hour and nothing to remind of.
+      await t.tap(find.text('Tue, Jan 12, 9:00 AM'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(StrandChoice, 'Someday'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Done'));
+      await t.pumpAndSettle();
+      expect(item.section, Section.someday);
+      expect(item.time, isNull);
+      expect(item.remind, isFalse);
+    });
+
+    testWidgets('can be deleted and taken back until the next visit', (
       t,
     ) async {
-      await _open(t, '/inbox');
-      final s = state(t);
-      final before = [...s.captures];
+      // So narrow that the row has no room for anything more.
+      await _open(t, '/agenda', size: const Size(330, 915));
+      const idea = 'Reply to Ana about Saturday';
       final next = t.getRect(find.text('Buy printer paper'));
-      for (final (choice, there) in [
-        ('Make it a task', () => s.agenda.any((a) => a.title == thought)),
-        ('Add to Renew passport', () => s.steps.any((a) => a.text == thought)),
-        ('Let it go', () => true),
-      ]) {
-        await choose(t, choice);
-        expect(s.captures, hasLength(2), reason: choice);
-        expect(there(), isTrue, reason: choice);
-        expect(t.getRect(find.text('Buy printer paper')), next);
-        await t.tap(find.text('Undo'));
+      Future<void> delete() async {
+        await t.tap(find.text(idea));
         await t.pumpAndSettle();
-        expect(s.captures, before, reason: choice);
-        if (choice != 'Let it go') expect(there(), isFalse, reason: choice);
+        await t.tap(find.text('Delete'));
+        await t.pumpAndSettle();
+        expect(t.getRect(find.text('Buy printer paper')), next);
       }
-    });
 
-    testWidgets('leaves its row on the next visit', (t) async {
-      await _open(t, '/inbox');
-      await choose(t, 'Let it go');
-      expect(find.text(thought), findsWidgets);
-      await t.tap(find.text('Today'));
+      await delete();
+      await t.tap(find.text('Undo').hitTestable());
       await t.pumpAndSettle();
-      await t.tap(find.text('Inbox'));
-      await t.pumpAndSettle();
-      expect(find.text(thought), findsNothing);
-      expect(find.text('Buy printer paper'), findsOneWidget);
+      expect(_item(t, idea).removed, isFalse);
       expect(find.text('Undo'), findsNothing);
+      await delete();
+      await t.tap(find.text('Reminders'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Agenda'));
+      await t.pumpAndSettle();
+      expect(find.text(idea), findsNothing);
     });
 
-    testWidgets('fits small and enlarged-text screens, sorted or not', (
+    testWidgets('started from Agenda leads to Today', (t) async {
+      await _open(t, '/agenda');
+      await t.tap(find.text(slides));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Start'));
+      await t.pumpAndSettle();
+      expect(find.text('$slides, 1 of 3'), findsOneWidget);
+      expect(find.text('Gather this month’s numbers'), findsOneWidget);
+      expect(find.text('Step done'), findsOneWidget);
+      await t.tap(find.text('Agenda'));
+      await t.pumpAndSettle();
+      expect(find.text(slides), findsNothing);
+    });
+
+    testWidgets('in progress opens from Today, and may leave it empty', (
       t,
     ) async {
+      await _open(t, '/today');
+      await t.tap(find.text('Renew passport, 2 of 4'));
+      await t.pumpAndSettle();
+      final first = field('Check which documents are needed');
+      await t.tapAt(Offset(30, t.getCenter(first).dy));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Close'));
+      await t.pumpAndSettle();
+      expect(find.text('Renew passport, 1 of 4'), findsOneWidget);
+
+      await t.tap(find.text('Renew passport, 1 of 4'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Delete'));
+      await t.pumpAndSettle();
+      expect(find.text('Nothing in progress'), findsOneWidget);
+      expect(find.text('Next, at 5:00 PM'), findsOneWidget);
+      expect(find.text('Start'), findsOneWidget);
+      await t.tap(find.text('Agenda'));
+      await t.pumpAndSettle();
+      expect(find.text('Nothing in progress'), findsOneWidget);
+    });
+
+    testWidgets('and its dates fit small and enlarged-text screens', (t) async {
       for (final language in ['en', 'es']) {
+        final es = language == 'es';
         for (final (size, text) in [
           (const Size(320, 568), 1.0),
           (const Size(360, 740), 2.0),
         ]) {
-          await _open(t, '/inbox', size: size, text: text, language: language);
-          final s = state(t);
-          s.capture('Ask Luis if he still has the ladder I lent him in June');
-          await t.pumpAndSettle();
-          await t.tap(find.textContaining('Luis'));
+          await _open(t, '/task', size: size, text: text, language: language);
+          await t.tap(find.textContaining(es ? 'Mar, 5 ene' : 'Tue, Jan 5'));
           await t.pumpAndSettle();
           expect(t.takeException(), isNull, reason: '$size $language');
-          await t.ensureVisible(find.byType(StrandButton).last);
-          await t.tap(find.byType(StrandButton).last);
+          final hour = find.text(es ? 'Hora' : 'Time');
+          await t.ensureVisible(hour);
           await t.pumpAndSettle();
-          expect(s.captures, hasLength(3));
+          await t.tap(hour);
+          await t.pumpAndSettle();
           expect(t.takeException(), isNull, reason: '$size $language');
-          s.update(s.captures.clear);
+          await t.tap(find.text(es ? 'Listo' : 'Done'));
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull, reason: '$size $language');
+          await t.pumpWidget(const SizedBox());
+
+          await _open(
+            t,
+            '/capture',
+            size: size,
+            text: text,
+            language: language,
+          );
+          final other = find.text(es ? 'Otro día' : 'Another day');
+          await t.ensureVisible(other);
+          await t.pumpAndSettle();
+          await t.tap(other);
           await t.pumpAndSettle();
           expect(t.takeException(), isNull, reason: '$size $language');
           await t.pumpWidget(const SizedBox());
         }
       }
-      missingStrings.removeWhere((m) => m.contains('Luis'));
       expect(missingStrings, isEmpty, reason: 'not in Spanish yet');
+    });
+  });
+
+  group('reminders', () {
+    Finder fresh() => find.bySemanticsLabel('Reminders, something new');
+
+    testWidgets('stop being new once seen, and open their task', (t) async {
+      final handle = t.ensureSemantics();
+      await _open(t, '/today');
+      expect(fresh(), findsOneWidget);
+      await t.tap(find.text('Reminders'));
+      await t.pumpAndSettle();
+      expect(find.text('10:30 AM'), findsOneWidget);
+      await t.tap(find.text('Today').last);
+      await t.pumpAndSettle();
+      expect(fresh(), findsNothing);
+      await t.tap(find.text('Reminders'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Confirm the dentist'));
+      await t.pumpAndSettle();
+      expect(find.text('Tomorrow, 10:00 AM'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('go once their task is done, down to none', (t) async {
+      await _open(t, '/reminders');
+      await t.tap(find.text('Water the balcony plants'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Already done'));
+      await t.pumpAndSettle();
+      expect(find.text('Water the balcony plants'), findsNothing);
+      final s = _state(t);
+      s.agenda.forEach(s.remove);
+      await t.pumpAndSettle();
+      expect(find.text('Nothing here'), findsOneWidget);
+      await t.tap(find.text('Agenda'));
+      await t.pumpAndSettle();
+      expect(find.text('Nothing here'), findsOneWidget);
+      await t.tap(find.text('Today'));
+      await t.pumpAndSettle();
+      expect(find.text('Nothing in progress'), findsOneWidget);
+      expect(find.text('Go to Agenda'), findsOneWidget);
     });
   });
 

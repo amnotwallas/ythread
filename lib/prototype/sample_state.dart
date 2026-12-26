@@ -6,51 +6,80 @@ import 'package:flutter/material.dart';
 /// implementation: it only lets the screens react to taps.
 class SampleStep {
   SampleStep(this.text, {this.done = false});
-  final String text;
+  String text;
   bool done;
 }
 
-enum AgendaSection { today, upcoming, someday }
+/// In the order they are offered. An idea is something nobody has decided on.
+enum Section { ideas, today, upcoming, someday }
 
+/// The sample data takes place on one afternoon.
+final today = DateTime(2026, 12, 26);
+final tomorrow = DateTime(2026, 12, 27);
+final _now = DateTime(2026, 12, 26, 16);
+
+/// Anything there is to do. An idea is the same thing with less filled in, and
+/// steps are only for what feels too big.
 class AgendaItem {
   AgendaItem(
-    this.title,
-    this.section, {
-    this.when,
-    this.detail,
-    this.important = false,
+    this.title, {
+    this.day,
+    this.time,
+    this.remind = false,
+    this.someday = false,
     this.note = '',
+    this.turn = 0,
     List<SampleStep>? steps,
     this.smaller = const [
       'Get out what you need, nothing else',
       'Do it for two minutes, then decide',
       'Do only the first half',
     ],
-  }) : steps = steps ?? [SampleStep(title)];
+  }) : seed = title,
+       steps = steps ?? [];
 
-  final String title;
-  AgendaSection section;
-  String? when;
-  final String? detail;
-  final bool important;
-  final String note;
+  String title;
+
+  /// Gives it its own loop, which stays the same when the title changes.
+  final String seed;
+
+  DateTime? day;
+  TimeOfDay? time;
+  bool remind, someday;
+  String note;
   final List<SampleStep> steps;
+
+  /// Counts up as ideas come in.
+  final int turn;
 
   /// Small first steps offered by "I'm stuck". Editable offline templates in
   /// the real app.
   final List<String> smaller;
   bool done = false;
 
-  /// Has an hour, not only a day.
-  bool get timed => when?.startsWith(RegExp(r'\d')) ?? false;
+  /// Deleted, but still in its row so that it can be brought back.
+  bool removed = false;
+
+  Section get section => switch (day) {
+    null => someday ? Section.someday : Section.ideas,
+    final day => day.isAfter(today) ? Section.upcoming : Section.today,
+  };
+
+  /// Has an hour, and it is today.
+  bool get timed => time != null && section == Section.today;
+
+  DateTime get at =>
+      day!.add(Duration(hours: time?.hour ?? 0, minutes: time?.minute ?? 0));
+
+  int get stepsDone => steps.where((s) => s.done).length;
 }
 
-class Capture {
-  Capture(this.text, this.turn);
-  final String text;
-
-  /// Counts up as they come in.
-  final int turn;
+/// A reminder that already came.
+class Reminder {
+  Reminder(this.item, this.time, {this.seen = false});
+  final AgendaItem item;
+  final TimeOfDay time;
+  bool seen;
 }
 
 class SampleState extends ChangeNotifier {
@@ -59,7 +88,7 @@ class SampleState extends ChangeNotifier {
   final List<AgendaItem> agenda = [
     AgendaItem(
       'Renew passport',
-      AgendaSection.today,
+      day: today,
       note: 'The office only takes card payments.',
       steps: [
         SampleStep('Check which documents are needed', done: true),
@@ -75,43 +104,45 @@ class SampleState extends ChangeNotifier {
     ),
     AgendaItem(
       'Send the invoice to Marta',
-      AgendaSection.today,
-      when: '17:00',
-      important: true,
+      day: today,
+      time: const TimeOfDay(hour: 17, minute: 0),
+      remind: true,
     ),
+    AgendaItem('Water the balcony plants', day: today),
+    AgendaItem('Take out the trash', day: today),
     AgendaItem(
-      'Water the balcony plants',
-      AgendaSection.today,
-      detail: 'Every 3 days',
+      'Confirm the dentist',
+      day: tomorrow,
+      time: const TimeOfDay(hour: 10, minute: 0),
+      remind: true,
     ),
-    AgendaItem('Confirm the dentist', AgendaSection.upcoming, when: 'Tomorrow'),
     AgendaItem(
       'Pay rent',
-      AgendaSection.upcoming,
-      when: 'Fri 1 Jan',
-      detail: 'Every month',
-      important: true,
+      day: DateTime(2027),
+      time: const TimeOfDay(hour: 9, minute: 0),
+      remind: true,
     ),
     AgendaItem(
       'Slides for the project review',
-      AgendaSection.upcoming,
-      when: 'Tue 5 Jan',
-      detail: '4 steps',
+      day: DateTime(2027, 1, 5),
+      note: 'Use the office template.',
+      steps: [
+        SampleStep('Gather this month’s numbers'),
+        SampleStep('Write a rough draft'),
+        SampleStep('Rehearse it once'),
+      ],
     ),
-    AgendaItem('Learn to sharpen kitchen knives', AgendaSection.someday),
-    AgendaItem(
-      'Sort the photo archive',
-      AgendaSection.someday,
-      detail: '2 steps',
-    ),
-    AgendaItem('Fix the squeaky door', AgendaSection.someday),
+    AgendaItem('Learn to sharpen kitchen knives', someday: true),
+    AgendaItem('Sort the photo archive', someday: true),
+    AgendaItem('Fix the squeaky door', someday: true),
+    AgendaItem('Is the car insurance due this month?', turn: 2),
+    AgendaItem('Reply to Ana about Saturday', turn: 1),
+    AgendaItem('Buy printer paper'),
   ];
 
-  /// The latest first.
-  final List<Capture> captures = [
-    Capture('Is the car insurance due this month?', 2),
-    Capture('Reply to Ana about Saturday', 1),
-    Capture('Buy printer paper', 0),
+  late final _came = [
+    Reminder(agenda[0], const TimeOfDay(hour: 10, minute: 30)),
+    Reminder(agenda[2], const TimeOfDay(hour: 9, minute: 0), seen: true),
   ];
 
   /// Low-effort suggestions cycled through by overwhelmed mode.
@@ -131,8 +162,7 @@ class SampleState extends ChangeNotifier {
   bool reminders = true;
   int pickIndex = 0;
   int nextIndex = 0;
-  int keptNow = 0;
-  int _captured = 3;
+  int _turn = 3;
   String? smallerStep;
 
   /// Takes back the last completed step.
@@ -143,27 +173,68 @@ class SampleState extends ChangeNotifier {
   String get note => current.note;
   List<SampleStep> get steps => current.steps;
 
+  /// Nobody is on anything: the task was deleted or moved to another day.
+  bool get free => current.removed || current.section != Section.today;
+  bool get finished => !free && current.done;
+
+  /// There is a step to be on, running or paused.
+  bool get busy => !free && !current.done;
+
   int get currentIndex {
     final i = steps.indexWhere((s) => !s.done);
     return i < 0 ? steps.length - 1 : i;
   }
 
-  bool get finished => steps.every((s) => s.done);
-  String get nextStep => smallerStep ?? steps[currentIndex].text;
+  String get nextStep =>
+      smallerStep ?? (steps.isEmpty ? taskTitle : steps[currentIndex].text);
 
-  /// The next thing today that has an hour.
-  AgendaItem? get timed => waiting
-      .where((a) => a.timed && a.section == AgendaSection.today)
-      .firstOrNull;
+  /// The share of the task that is done.
+  double get progress => free
+      ? 0
+      : current.done
+      ? 1
+      : steps.isEmpty
+      ? 0
+      : current.stepsDone / steps.length;
 
+  static int _byTime(AgendaItem a, AgendaItem b) {
+    int minutes(AgendaItem i) =>
+        i.time == null ? 24 * 60 : i.time!.hour * 60 + i.time!.minute;
+    return minutes(a) - minutes(b);
+  }
+
+  /// What a section holds, in the order it is shown. The task in progress is
+  /// not in it, because it has a place of its own.
+  List<AgendaItem> all(Section section) {
+    final items = [
+      for (final item in agenda)
+        if (item.section == section && (free || item != current)) item,
+    ];
+    final place = {for (final (i, item) in items.indexed) item: i};
+    return items..sort((a, b) {
+      final by = switch (section) {
+        Section.ideas => b.turn - a.turn,
+        Section.today when a.done != b.done => a.done ? 1 : -1,
+        Section.today => _byTime(a, b),
+        Section.upcoming => a.at.compareTo(b.at),
+        Section.someday => 0,
+      };
+      return by != 0 ? by : place[a]! - place[b]!;
+    });
+  }
+
+  /// Decided on and not done, what comes first at the front.
   List<AgendaItem> get waiting => [
-    for (final hour in [true, false])
-      ...agenda.where((a) => a.timed == hour && !a.done && a != current),
+    for (final section in Section.values.skip(1))
+      for (final item in all(section))
+        if (!item.done && !item.removed) item,
   ];
 
   /// One suggestion after a task is finished.
-  AgendaItem? get next =>
-      waiting.isEmpty ? null : waiting[nextIndex % waiting.length];
+  AgendaItem? get next {
+    final waiting = this.waiting;
+    return waiting.isEmpty ? null : waiting[nextIndex % waiting.length];
+  }
 
   (AgendaItem, String)? get pick {
     final open = [
@@ -174,23 +245,51 @@ class SampleState extends ChangeNotifier {
     return open.isEmpty ? null : open[pickIndex % open.length];
   }
 
+  /// They go by themselves once the task is done, so old ones never pile up.
+  List<Reminder> get came => [
+    for (final r in _came)
+      if (agenda.contains(r.item) && !r.item.done && !r.item.removed) r,
+  ];
+
+  List<AgendaItem> get coming => [
+    for (final item in agenda)
+      if (item.remind &&
+          !item.done &&
+          !item.removed &&
+          item.day != null &&
+          item.at.isAfter(_now))
+        item,
+  ]..sort((a, b) => a.at.compareTo(b.at));
+
+  bool get unseen => came.any((r) => !r.seen);
+
   void update(VoidCallback change) {
     change();
     notifyListeners();
+  }
+
+  /// Someone goes from one place to another: what was left there can go.
+  void leave({required bool reminders}) {
+    agenda.removeWhere((item) => item.removed);
+    if (reminders) {
+      for (final r in _came) {
+        r.seen = true;
+      }
+    }
   }
 
   void start() => update(() => running = true);
   void pause() => update(() => running = false);
 
   void begin(AgendaItem item) => update(() {
-    if (item != current) {
-      // The thread shows the order things were done in, so what starts now
-      // goes right after what was finished.
-      agenda.remove(item);
-      agenda.insert(agenda.indexOf(current) + (current.done ? 1 : 0), item);
-      item.section = AgendaSection.today;
-      current = item;
+    if (item.section != Section.today) {
+      item
+        ..day = today
+        ..time = null
+        ..remind = false
+        ..someday = false;
     }
+    current = item;
     smallerStep = null;
     undo = null;
     nextIndex = 0;
@@ -198,100 +297,96 @@ class SampleState extends ChangeNotifier {
   });
 
   void completeStep() => update(() {
-    final smaller = smallerStep, step = steps[currentIndex];
+    final item = current, smaller = smallerStep;
+    final step = steps.isEmpty ? null : steps[currentIndex];
     if (smaller != null) {
       smallerStep = null;
-    } else {
+    } else if (step != null) {
       step.done = true;
+      _settle(item);
+    } else {
+      item.done = true;
     }
-    _settle();
+    if (item.done) running = false;
     undo = () => update(() {
       smallerStep = smaller;
-      if (smaller == null) step.done = false;
-      _settle();
+      if (smaller == null) {
+        step?.done = false;
+        item.done = false;
+      }
       running = true;
       undo = null;
     });
   });
 
-  void toggle(SampleStep step) => update(() {
-    step.done = !step.done;
+  /// A task is done when its steps are.
+  void _settle(AgendaItem item) {
+    item.done = item.steps.isNotEmpty && item.steps.every((s) => s.done);
+    _changed(item);
+  }
+
+  /// What was said about the step in progress no longer holds.
+  void _changed(AgendaItem item) {
+    if (item != current) return;
     smallerStep = null;
     undo = null;
-    _settle();
+    if (!busy) running = false;
+  }
+
+  void toggle(AgendaItem item, SampleStep step) => update(() {
+    step.done = !step.done;
+    _settle(item);
   });
 
-  void setDone(AgendaItem item, bool done) {
-    // The task in progress is done when its steps are.
-    if (item == current) return toggle(item.steps.last);
-    update(() {
-      item.done = done;
-      if (!done && item.steps.every((s) => s.done)) {
-        item.steps.last.done = false;
-      }
-    });
-  }
+  void addStep(AgendaItem item, String text) => update(() {
+    item.steps.add(SampleStep(text));
+    _settle(item);
+  });
 
-  void move(AgendaItem item, AgendaSection to, {String? when}) => update(
-    () => item
-      ..section = to
-      ..when = when,
-  );
+  void removeStep(AgendaItem item, SampleStep step) => update(() {
+    item.steps.remove(step);
+    _settle(item);
+  });
 
-  /// Each of these takes a thought out of the inbox and returns the way back.
-  VoidCallback makeTask(Capture thought) {
-    final item = AgendaItem(thought.text, AgendaSection.someday);
-    return _sort(
-      thought,
-      () => agenda.add(item),
-      undo: () => agenda.remove(item),
-    );
-  }
+  void setDone(AgendaItem item, bool done) => update(() {
+    item.done = done;
+    if (!done && item.steps.isNotEmpty && item.steps.every((s) => s.done)) {
+      item.steps.last.done = false;
+    }
+    _changed(item);
+  });
 
-  VoidCallback makeStep(Capture thought) {
-    final to = steps, step = SampleStep(thought.text);
-    return _sort(thought, () => to.add(step), undo: () => to.remove(step));
-  }
+  void remove(AgendaItem item) => update(() {
+    item.removed = true;
+    _changed(item);
+  });
 
-  VoidCallback letGo(Capture thought) => _sort(thought, () {}, undo: () {});
+  void restore(AgendaItem item) => update(() => item.removed = false);
 
-  VoidCallback _sort(
-    Capture thought,
-    VoidCallback change, {
-    required VoidCallback undo,
-  }) {
-    update(() {
-      captures.remove(thought);
-      change();
-    });
-    return () => update(() {
-      undo();
-      captures
-        ..add(thought)
-        ..sort((a, b) => b.turn - a.turn);
-    });
-  }
-
-  void _settle() {
-    current.done = finished;
-    if (finished) running = false;
-  }
+  void plan(
+    AgendaItem item, {
+    DateTime? day,
+    TimeOfDay? time,
+    bool remind = false,
+    bool someday = false,
+  }) => update(() {
+    item
+      ..day = day
+      ..time = time
+      ..remind = remind
+      ..someday = someday;
+    _changed(item);
+  });
 
   /// Replaces the sample task with the step written at the end of the welcome.
   void beginWith(String step) {
-    agenda[0] = AgendaItem(
-      'My first task',
-      AgendaSection.today,
-      steps: [SampleStep(step)],
-    );
-    current = agenda[0];
-    begin(current);
+    agenda[0] = AgendaItem(step, day: today);
+    begin(agenda[0]);
   }
 
-  void capture(String text) => update(() {
-    captures.insert(0, Capture(text, _captured++));
-    keptNow++;
-  });
+  /// Without a day it is an idea.
+  void capture(String text, {DateTime? day}) =>
+      update(() => agenda.add(AgendaItem(text, day: day, turn: _turn++)));
 }
 
 class SampleScope extends InheritedNotifier<SampleState> {

@@ -4,240 +4,13 @@ import 'package:flutter/material.dart';
 
 import '../../prototype/motion.dart';
 import '../../prototype/announce.dart';
+import '../../prototype/dates.dart';
 import '../../prototype/platform.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
-import 'strand_opening.dart';
-import 'strand_shell.dart';
 import 'strand_style.dart';
 import 'strand_thread.dart';
-
-enum StrandOpen { none, capture, unstuck }
-
-/// One step, one line. The thread is plucked when a step begins or ends and
-/// then comes to rest; it never keeps moving.
-class StrandFocus extends StatefulWidget {
-  const StrandFocus({super.key, this.open = StrandOpen.none});
-  final StrandOpen open;
-
-  @override
-  State<StrandFocus> createState() => _StrandFocusState();
-}
-
-class _StrandFocusState extends State<StrandFocus>
-    with SingleTickerProviderStateMixin {
-  late final pluck = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1800),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      if (!reduceMotion(context)) pluck.forward(from: 0);
-      // The keyboard only opens once the window itself has focus.
-      if (widget.open != StrandOpen.none) {
-        await Future<void>.delayed(const Duration(milliseconds: 700));
-        if (!mounted) return;
-      }
-      if (widget.open == StrandOpen.capture) await showStrandCapture(context);
-      if (widget.open == StrandOpen.unstuck && mounted) {
-        await showStrandUnstuck(context);
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    pluck.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = StrandColors.of(context);
-    final s = SampleScope.of(context);
-    final pad = MediaQuery.viewPaddingOf(context);
-    return Scaffold(
-      resizeToAvoidBottomInset: false,
-      body: Column(
-        children: [
-          Expanded(
-            child: CustomPaint(
-              painter: _PluckPainter(pluck, c.thread, pad.top + 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(height: pad.top + 8),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(hang, 0, 8, 0),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            context.tr(s.taskTitle),
-                            style: strandType(17, weight: 600, color: c.thread),
-                          ),
-                        ),
-                        StrandIconButton(
-                          icon: Icon(PIcon.collapse(context)),
-                          label: context.tr('Back to Today'),
-                          onTap: () => Navigator.of(context).maybePop(),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(hang, 0, edge, 0),
-                      child: Align(
-                        alignment: const Alignment(-1, -.35),
-                        child: SingleChildScrollView(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              TextSwap(
-                                context.tr(
-                                  s.finished
-                                      ? 'That was the last step.'
-                                      : s.nextStep,
-                                ),
-                                style: strandType(
-                                  36,
-                                  weight: 640,
-                                  height: 1.18,
-                                  spacing: -.4,
-                                ),
-                              ),
-                              const SizedBox(height: 18),
-                              if (s.finished || s.note.isNotEmpty)
-                                Text(
-                                  context.tr(
-                                    s.finished
-                                        ? 'Nothing else is waiting on this task.'
-                                        : s.note,
-                                  ),
-                                  style: strandType(17, color: c.quiet),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (s.keptNow > 0)
-                    OnThread(
-                      above: Strand.none,
-                      below: Strand.none,
-                      knot: Knot.branch,
-                      // The shape that never goes behind the thick thread.
-                      turn: 3,
-                      knotY: 13,
-                      padding: const EdgeInsets.fromLTRB(hang + 6, 0, edge, 20),
-                      child: Text(
-                        s.keptNow == 1
-                            ? context.tr('1 thought kept for later')
-                            : context.tr('{0} thoughts kept for later', [
-                                s.keptNow,
-                              ]),
-                        style: strandType(16, weight: 520, color: c.branch),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(edge, 0, edge, pad.bottom + 10),
-            child: Column(
-              children: [
-                StrandButton(
-                  label: context.tr(s.finished ? 'Finish task' : 'Step done'),
-                  icon: PIcon.check(context),
-                  onTap: () {
-                    if (s.finished) {
-                      Navigator.of(context).maybePop();
-                      return;
-                    }
-                    s.completeStep();
-                    if (!reduceMotion(context)) pluck.forward(from: 0);
-                  },
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: StrandTextButton(
-                        label: context.tr('Pause'),
-                        onTap: () {
-                          s.pause();
-                          Navigator.of(context).maybePop();
-                        },
-                      ),
-                    ),
-                    Flexible(
-                      child: StrandTextButton(
-                        label: context.tr('I’m stuck'),
-                        onTap: () => showStrandUnstuck(context),
-                      ),
-                    ),
-                    Flexible(
-                      child: StrandTextButton(
-                        label: context.tr('Capture'),
-                        color: c.branch,
-                        onTap: () => showStrandCapture(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PluckPainter extends CustomPainter {
-  _PluckPainter(this.t, this.color, this.top) : super(repaint: t);
-  final Animation<double> t;
-  final Color color;
-  final double top;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawCircle(Offset(threadX, top), 4, Paint()..color = color);
-    final v = t.value;
-    // A string settling: amplitude decays to rest.
-    final amp = v == 0 || v == 1
-        ? 0.0
-        : 9 * math.exp(-4.2 * v) * math.sin(v * 34);
-    final path = Path()..moveTo(threadX, top);
-    for (var y = top; y <= size.height; y += 6) {
-      path.lineTo(
-        threadX + amp * math.sin(math.pi * (y - top) / (size.height - top)),
-        y,
-      );
-    }
-    path.lineTo(threadX, size.height);
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 8
-        ..strokeJoin = StrokeJoin.round
-        ..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_PluckPainter o) => o.color != color || o.top != top;
-}
+import 'strand_when.dart';
 
 Future<T?> strandSheet<T>(BuildContext context, Widget child) {
   final c = StrandColors.of(context);
@@ -260,13 +33,16 @@ Future<T?> strandSheet<T>(BuildContext context, Widget child) {
   );
 }
 
+/// What was written, and its day if it has one.
+typedef _Capture = ({String text, DateTime? day});
+
 Future<void> showStrandCapture(BuildContext context) async {
   final s = SampleScope.of(context);
-  final text = await strandSheet<String>(context, const _CaptureSheet());
-  if (text == null || text.trim().isEmpty || !context.mounted) return;
-  s.capture(text.trim());
-  // Sighted users see the new branch; a toast would only cover the main action.
-  announceKept(context, context.tr(s.nextStep));
+  final kept = await strandSheet<_Capture>(context, const _CaptureSheet());
+  if (kept == null || kept.text.isEmpty || !context.mounted) return;
+  s.capture(kept.text, day: kept.day);
+  // Sighted users see the bottom piece answer; a toast would only cover it.
+  if (s.busy) announceKept(context, context.tr(s.nextStep));
 }
 
 class _CaptureSheet extends StatefulWidget {
@@ -279,19 +55,36 @@ class _CaptureSheet extends StatefulWidget {
 class _CaptureSheetState extends State<_CaptureSheet> {
   final field = TextEditingController();
 
+  /// Null leaves it with the ideas.
+  DateTime? _day;
+  bool _month = false;
+
+  void _pick(DateTime? day) => setState(() {
+    _day = day;
+    _month = false;
+  });
+
+  /// The keyboard makes way for the month.
+  void _openMonth() {
+    FocusScope.of(context).unfocus();
+    setState(() => _month = true);
+  }
+
   @override
   void dispose() {
     field.dispose();
     super.dispose();
   }
 
-  void save() => Navigator.of(context).pop(field.text);
+  void save() =>
+      Navigator.of(context).pop((text: field.text.trim(), day: _day));
 
   @override
   Widget build(BuildContext context) {
     final c = StrandColors.of(context);
     final s = SampleScope.of(context);
     final media = MediaQuery.of(context);
+    final other = _day != null && _day != today && _day != tomorrow;
     return Padding(
       padding: EdgeInsets.only(
         bottom: math.max(media.viewInsets.bottom, media.viewPadding.bottom),
@@ -300,13 +93,13 @@ class _CaptureSheetState extends State<_CaptureSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // The task stays in sight while the thought is written down.
+            // The step stays in sight while something else is written down.
             CustomPaint(
               painter: _RowThread(c),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(hang, 18, edge, 14),
                 child: Text(
-                  context.tr(s.nextStep),
+                  s.busy ? context.tr(s.nextStep) : '',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: strandType(16, weight: 560, color: c.thread),
@@ -339,36 +132,48 @@ class _CaptureSheetState extends State<_CaptureSheet> {
                 ),
               ),
             ),
-            CustomPaint(
-              painter: _RowThread(c),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(hang + 6, 6, edge, 14),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        context.tr('Goes to your inbox'),
-                        style: strandType(15, color: c.quiet),
-                      ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(edge, 10, edge, 0),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  StrandChoice(
+                    context.tr('Ideas'),
+                    on: _day == null,
+                    onTap: () => _pick(null),
+                  ),
+                  for (final (name, day) in [
+                    ('Today', today),
+                    ('Tomorrow', tomorrow),
+                  ])
+                    StrandChoice(
+                      context.tr(name),
+                      on: _day == day,
+                      onTap: () => _pick(day),
                     ),
-                    PressDip(
-                      child: FilledButton(
-                        onPressed: save,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: c.thread,
-                          foregroundColor: c.onThread,
-                          minimumSize: const Size(96, 52),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          textStyle: strandType(17, weight: 640, height: 1.2),
-                        ),
-                        child: Text(context.tr('Keep it')),
-                      ),
-                    ),
-                  ],
-                ),
+                  StrandChoice(
+                    other ? context.day(_day!) : context.tr('Another day'),
+                    on: other,
+                    onTap: _openMonth,
+                  ),
+                ],
               ),
+            ),
+            AnimatedSize(
+              duration: motion(context, Motion.resize),
+              curve: Motion.ease,
+              alignment: Alignment.topCenter,
+              child: _month
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                      child: StrandMonth(selected: _day, onPick: _pick),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(edge, 14, edge, 14),
+              child: StrandButton(label: context.tr('Keep it'), onTap: save),
             ),
           ],
         ),
@@ -425,11 +230,9 @@ class StrandSheetRow extends StatelessWidget {
     this.text,
     this.choice, {
     super.key,
-    this.args = const [],
     this.action = false,
   });
   final String text;
-  final List<Object> args;
   final VoidCallback choice;
 
   /// Something to do, rather than one of several answers.
@@ -445,7 +248,7 @@ class StrandSheetRow extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(28, 16, 28, 16),
           child: Text(
-            context.tr(text, args),
+            context.tr(text),
             style: strandType(
               18,
               weight: action ? 620 : 520,
@@ -463,7 +266,9 @@ class StrandSheetRow extends StatelessWidget {
 Future<void> showStrandUnstuck(BuildContext context) async {
   final choice = await strandSheet<VoidCallback>(
     context,
-    _UnstuckSheet(change: () => strandPush(context, const StrandOverwhelmed())),
+    _UnstuckSheet(
+      change: () => strandPush<void>(context, const StrandOverwhelmed()),
+    ),
   );
   choice?.call();
 }
@@ -504,221 +309,6 @@ class _UnstuckSheet extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Shown when coming back after a while. The slack in the thread is the pause.
-class StrandResume extends StatelessWidget {
-  const StrandResume({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = StrandColors.of(context);
-    final s = SampleScope.of(context);
-    final pad = MediaQuery.viewPaddingOf(context);
-    return Scaffold(
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) => SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: box.maxHeight),
-                  child: IntrinsicHeight(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        OnThread(
-                          from: pad.top + 6,
-                          padding: EdgeInsets.fromLTRB(
-                            hang,
-                            pad.top + 20,
-                            edge,
-                            28,
-                          ),
-                          child: Text(
-                            context.tr(s.taskTitle),
-                            style: strandType(17, weight: 600, color: c.thread),
-                          ),
-                        ),
-                        OnThread(
-                          knot: Knot.done,
-                          knotY: 14,
-                          padding: const EdgeInsets.fromLTRB(hang, 2, edge, 18),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                context.tr(s.steps.first.text),
-                                style: strandType(17, color: c.quiet),
-                              ),
-                              Text(
-                                context.tr('The last thing you finished'),
-                                style: strandType(15, color: c.quiet),
-                              ),
-                            ],
-                          ),
-                        ),
-                        SizedBox(
-                          height: 128,
-                          child: CustomPaint(
-                            painter: _SlackPainter(c.thread),
-                            child: Padding(
-                              padding: const EdgeInsets.only(
-                                left: 156,
-                                right: edge,
-                              ),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  context.tr('Paused yesterday\nat 18:40'),
-                                  style: strandType(16.5, weight: 520),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        OnThread(
-                          below: Strand.now,
-                          padding: const EdgeInsets.fromLTRB(
-                            hang,
-                            26,
-                            edge,
-                            30,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                context.tr('You were about to'),
-                                style: strandType(
-                                  17,
-                                  weight: 520,
-                                  color: c.quiet,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                context.tr(s.nextStep),
-                                style: strandType(
-                                  31,
-                                  weight: 640,
-                                  height: 1.2,
-                                  spacing: -.2,
-                                ),
-                              ),
-                              if (s.note.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 14),
-                                  child: Text(
-                                    context.tr('Your note: {0}', [
-                                      context.tr(s.note),
-                                    ]),
-                                    style: strandType(17, color: c.quiet),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const Expanded(
-                          child: OnThread(
-                            below: Strand.ahead,
-                            child: SizedBox(height: 16),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(edge, 0, edge, pad.bottom + 10),
-            child: Column(
-              children: [
-                StrandButton(
-                  label: context.tr('Resume'),
-                  icon: PIcon.play(context),
-                  onTap: () {
-                    s.start();
-                    Navigator.of(context)
-                        .pushReplacement(fadeTo(context, const StrandShell()));
-                  },
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: StrandTextButton(
-                        label: context.tr('I’m stuck'),
-                        onTap: () => showStrandUnstuck(context),
-                      ),
-                    ),
-                    Flexible(
-                      child: StrandTextButton(
-                        label: context.tr('Not this one now'),
-                        color: c.quiet,
-                        onTap: () => Navigator.of(context).pushNamed('/today'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SlackPainter extends CustomPainter {
-  _SlackPainter(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final h = size.height;
-    canvas.drawPath(
-      Path()
-        ..moveTo(threadX, 0)
-        ..cubicTo(
-          threadX,
-          h * .42,
-          threadX + 104,
-          h * .10,
-          threadX + 98,
-          h * .52,
-        )
-        ..cubicTo(
-          threadX + 92,
-          h * .92,
-          threadX + 16,
-          h * .86,
-          threadX + 26,
-          h * .50,
-        )
-        ..cubicTo(
-          threadX + 34,
-          h * .24,
-          threadX + 74,
-          h * .36,
-          threadX + 52,
-          h * .60,
-        )
-        ..cubicTo(threadX + 34, h * .80, threadX, h * .72, threadX, h),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..strokeCap = StrokeCap.round
-        ..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_SlackPainter o) => o.color != color;
 }
 
 /// Everything pending is one tangle. One thread is pulled free of it.
@@ -778,7 +368,7 @@ class _StrandOverwhelmedState extends State<StrandOverwhelmed>
             flex: 5,
             child: Semantics(
               label: context.tr('{0} pending tasks, set aside for now', [
-                s.agenda.length,
+                s.waiting.length,
               ]),
               child: CustomPaint(painter: _TanglePainter(c, pull)),
             ),

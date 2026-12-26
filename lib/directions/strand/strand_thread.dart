@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../prototype/motion.dart';
 import 'strand_arrive.dart';
-import 'strand_live_snail.dart';
 import 'strand_opening.dart';
 import 'strand_style.dart';
 
@@ -23,9 +22,6 @@ enum Knot {
 
   /// A thought, on a loose end of its own.
   branch,
-
-  /// The snail, on the task in progress.
-  snail,
 
   /// Thread wound up out of the way, and the same place once it is unwound.
   ball,
@@ -361,19 +357,6 @@ class OnThread extends StatelessWidget {
   Widget build(BuildContext context) {
     final arrive = Arrive.of(context);
     final height = MediaQuery.sizeOf(context).height;
-    if (knot == Knot.snail) {
-      arrive?.shells.agenda = () {
-        // The list may have dropped the row, or another task may be current.
-        if (!context.mounted) return null;
-        final row = context.widget as OnThread;
-        if (row.knot != Knot.snail) return null;
-        final box = context.findRenderObject()! as RenderBox;
-        return (
-          at: box.localToGlobal(Offset(threadX, row.knotY)),
-          scale: _RowPainter.shell,
-        );
-      };
-    }
     // A thought is sorted from a sheet: its end moves once that is gone.
     final wait = turn != null && knot != Knot.branch
         ? Motion.sheetOut
@@ -407,17 +390,7 @@ class OnThread extends StatelessWidget {
         ),
         child: child,
       ),
-      child: Padding(
-        padding: padding,
-        child: arrive == null
-            ? child
-            : FadeTransition(
-                opacity: arrive.clock.drive(
-                  Animatable.fromCallback(Arrive.words),
-                ),
-                child: child,
-              ),
-      ),
+      child: Padding(padding: padding, child: Arrive.fade(context, child)),
     );
   }
 }
@@ -449,7 +422,6 @@ class _RowPainter extends CustomPainter {
 
   static const thin = 2.5;
   static const thick = 8.0;
-  static const shell = .15;
 
   Color get _ground => row.onSheet ? c.raised : c.ground;
 
@@ -497,21 +469,6 @@ class _RowPainter extends CustomPainter {
         _tie(canvas, at);
       case Knot.ball || Knot.unwound:
         _ball(canvas, at);
-      case Knot.snail:
-        canvas
-          ..save()
-          // Its foot covers the thread.
-          ..translate(at.dx - thin / 2, at.dy)
-          ..rotate(math.pi / 2)
-          ..scale(-shell, shell)
-          ..translate(-LiveSnail.shellX, -LiveSnail.ground);
-        LiveSnail.paint(
-          canvas,
-          thread: c.thread,
-          shell: (arrive?.shellAway ?? false) ? null : c.branch,
-          mood: (out: 0, low: 0, horns: 0, look: 0, swell: 0, roll: 0),
-        );
-        canvas.restore();
       case Knot.time:
         final hands = Paint()
           ..style = PaintingStyle.stroke
