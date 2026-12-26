@@ -194,11 +194,7 @@ class _When extends StatelessWidget {
                 null => context.tr(idea ? 'Add a date' : 'Someday'),
                 final day => context.dayAndHour(day, item.time),
               },
-              style: strandType(
-                17,
-                weight: 520,
-                color: idea ? c.thread : c.ink,
-              ),
+              style: strandType(17, weight: 520, color: idea ? c.empty : c.ink),
             ),
           ),
         ),

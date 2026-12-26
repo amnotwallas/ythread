@@ -140,7 +140,8 @@ One snail, stretched over three pages: the head ("One step at a time"), the back
 ## Accessibility and platform behaviour
 
 - Tests cover every screen at 360 × 640, 412 × 915 and 800 × 1200, and at 1.6× text size, in both languages and under both platform styles.
-- Text and button colour pairs meet a 4.5:1 contrast ratio in both themes.
+- Text and button colour pairs meet a 4.5:1 contrast ratio in both themes, and the thread 3:1.
+- The dark theme has a palette of its own, not the light one inverted: a neutral ground and a deep green kept for the thread, the snail, the main button and switches that are on. What is chosen or can be pressed is near white there.
 - Main screens are checked for labelled tap targets of at least 48 × 48.
 - Custom motion switches off when the system asks for reduced motion. An automated test covers the welcome only.
 - Icons for common actions, switches and page transitions follow each platform.
@@ -148,5 +149,4 @@ One snail, stretched over three pages: the head ("One step at a time"), the back
 ## Not decided yet
 
 - Tasks that repeat, and whether some matter more than others.
-- A palette of its own for the dark theme.
 - A trademark search for the snail.

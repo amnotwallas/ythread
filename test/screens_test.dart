@@ -1357,10 +1357,13 @@ void main() {
         '$n ink': (c.ink, c.ground),
         '$n quiet': (c.quiet, c.ground),
         '$n quiet on sheet': (c.quiet, c.raised),
-        '$n thread': (c.thread, c.ground),
-        '$n thread on wash': (c.thread, c.wash),
+        '$n mark': (c.mark, c.ground),
+        '$n mark on sheet': (c.mark, c.raised),
+        '$n mark on wash': (c.mark, c.wash),
+        '$n empty': (c.empty, c.ground),
+        '$n empty on sheet': (c.empty, c.raised),
         '$n branch': (c.branch, c.ground),
-        '$n button': (c.onThread, c.thread),
+        '$n button': (c.onAction, c.action),
         '$n capture': (c.branch, c.branchWash),
         '$n badge': (c.raised, c.branch),
         '$n place': (c.quiet, c.raised),
@@ -1372,10 +1375,12 @@ void main() {
           e.key: _contrast(e.value.$1, e.value.$2).toStringAsFixed(2),
     };
     expect(low, isEmpty);
-    // A line, not text.
+    // Lines, not text.
     for (final c in [StrandColors.light, StrandColors.dark]) {
-      expect(_contrast(c.loose, c.ground), greaterThan(3));
-      expect(_contrast(c.loose, c.raised), greaterThan(3));
+      for (final line in [c.thread, c.loose]) {
+        expect(_contrast(line, c.ground), greaterThan(3));
+        expect(_contrast(line, c.raised), greaterThan(3));
+      }
     }
   });
 }

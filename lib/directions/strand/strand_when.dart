@@ -29,12 +29,12 @@ class StrandChoice extends StatelessWidget {
         onPressed: onTap,
         style: TextButton.styleFrom(
           backgroundColor: on ? c.wash : null,
-          foregroundColor: on ? c.thread : c.ink,
+          foregroundColor: on ? c.mark : c.ink,
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 10),
           // The outline grows inwards and the letters keep their weight, so
           // choosing one never moves the others.
-          side: BorderSide(color: on ? c.thread : c.rule, width: on ? 2 : 1),
+          side: BorderSide(color: on ? c.mark : c.rule, width: on ? 2 : 1),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -105,9 +105,9 @@ class _StrandMonthState extends State<StrandMonth> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: on ? c.thread : null,
+                color: on ? c.action : null,
                 border: day == today && !on
-                    ? Border.all(color: c.thread, width: 1.5)
+                    ? Border.all(color: c.mark, width: 1.5)
                     : null,
               ),
               child: Text(
@@ -117,7 +117,7 @@ class _StrandMonthState extends State<StrandMonth> {
                   weight: on ? 700 : 460,
                   height: 1.2,
                   color: on
-                      ? c.onThread
+                      ? c.onAction
                       : past
                       ? c.quiet.withValues(alpha: .6)
                       : c.ink,
@@ -471,7 +471,7 @@ class _StrandWhenState extends State<StrandWhen> {
                         weight: time == null ? 420 : 640,
                         height: 1.3,
                         color: hours
-                            ? c.thread
+                            ? c.mark
                             : time == null
                             ? c.quiet
                             : c.ink,
@@ -551,7 +551,7 @@ class _Wheel extends StatelessWidget {
         ),
         StrandTextButton(
           label: context.tr('No time'),
-          color: c.thread,
+          color: c.mark,
           onTap: onNone,
         ),
       ],

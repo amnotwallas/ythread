@@ -125,7 +125,7 @@ class _CaptureSheetState extends State<_CaptureSheet> {
                         s.busy ? context.tr(s.nextStep) : '',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: strandType(16, weight: 560, color: c.thread),
+                        style: strandType(16, weight: 560, color: c.mark),
                       ),
                     ),
                   ),
@@ -253,7 +253,7 @@ class _CaptureSheetState extends State<_CaptureSheet> {
             TextButton(
               onPressed: ask,
               style: TextButton.styleFrom(
-                foregroundColor: c.thread,
+                foregroundColor: c.mark,
                 minimumSize: const Size(48, 48),
                 padding: const EdgeInsets.symmetric(horizontal: 11),
                 textStyle: strandType(17, weight: 540, height: 1.2),
@@ -407,7 +407,7 @@ class StrandSheetRow extends StatelessWidget {
               18,
               weight: action ? 620 : 520,
               height: 1.35,
-              color: action ? c.thread : c.ink,
+              color: action ? c.mark : c.ink,
             ),
           ),
         ),

@@ -438,7 +438,7 @@ class _StrandTodayState extends State<StrandToday>
                         padding: const EdgeInsets.only(bottom: 4),
                         child: Text(
                           label,
-                          style: strandType(17, weight: 600, color: c.thread),
+                          style: strandType(17, weight: 600, color: c.mark),
                         ),
                       ),
                     TextSwap(
@@ -501,7 +501,7 @@ class _StrandTodayState extends State<StrandToday>
                         style: strandType(
                           17,
                           weight: 600,
-                          color: StrandColors.of(context).thread,
+                          color: StrandColors.of(context).mark,
                         ),
                       ),
                     ),
@@ -536,7 +536,7 @@ class _StrandTodayState extends State<StrandToday>
     maintainState: true,
     child: StrandTextButton(
       label: context.tr('Undo'),
-      color: StrandColors.of(context).thread,
+      color: StrandColors.of(context).mark,
       align: Alignment.centerLeft,
       onTap: () => s.undo?.call(),
     ),
@@ -576,7 +576,7 @@ class _StrandTodayState extends State<StrandToday>
                 if (s.waiting.length > 1)
                   StrandTextButton(
                     label: context.tr('Choose another'),
-                    color: c.thread,
+                    color: c.mark,
                     align: Alignment.centerRight,
                     onTap: () => s.update(() => s.nextIndex++),
                   ),
@@ -605,7 +605,7 @@ class _Chip extends StatelessWidget {
       onPressed: onTap,
       style: TextButton.styleFrom(
         backgroundColor: c.wash,
-        foregroundColor: c.thread,
+        foregroundColor: c.mark,
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 20),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),

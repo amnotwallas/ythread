@@ -154,7 +154,7 @@ class _Removed extends StatelessWidget {
                 ),
                 StrandTextButton(
                   label: context.tr('Undo'),
-                  color: c.thread,
+                  color: c.mark,
                   onTap: () => SampleScope.of(context).restore(item),
                 ),
                 const SizedBox(width: edge - 12),

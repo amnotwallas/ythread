@@ -50,7 +50,7 @@ class StrandSettings extends StatelessWidget {
                   style: SegmentedButton.styleFrom(
                     minimumSize: const Size(0, 48),
                     selectedBackgroundColor: c.wash,
-                    selectedForegroundColor: c.thread,
+                    selectedForegroundColor: c.mark,
                     foregroundColor: c.ink,
                     side: BorderSide(color: c.rule),
                     shape: RoundedRectangleBorder(
@@ -155,7 +155,7 @@ class StrandSettings extends StatelessWidget {
                 header: true,
                 child: Text(
                   context.tr(title),
-                  style: strandType(16, weight: 640, color: c.thread),
+                  style: strandType(16, weight: 640, color: c.mark),
                 ),
               ),
             ),

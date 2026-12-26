@@ -14,14 +14,34 @@ class StrandColors {
     required this.rule,
     required this.thread,
     required this.loose,
-    required this.onThread,
+    required this.action,
+    required this.onAction,
+    required this.mark,
+    required this.empty,
+    required this.rim,
     required this.branch,
     required this.wash,
     required this.branchWash,
   });
 
   final Color ground, raised, ink, quiet, rule;
-  final Color thread, onThread, branch, wash, branchWash;
+  final Color branch, wash, branchWash;
+
+  /// The way walked and the snail. For drawing, not for text.
+  final Color thread;
+
+  /// The fill of the main button, and what is written on it.
+  final Color action, onAction;
+
+  /// What is chosen or can be pressed. In the dark theme it is not green, so
+  /// the green there stays with the thread and the main button.
+  final Color mark;
+
+  /// The place of something not written yet, such as a step to add.
+  final Color empty;
+
+  /// The edge of a piece that floats. In the dark theme its tone is enough.
+  final Color rim;
 
   /// Thread that is still ahead. For lines only, never for text.
   final Color loose;
@@ -34,24 +54,32 @@ class StrandColors {
     rule: Color(0xFFD5DDD8),
     thread: Color(0xFF1C6A4A),
     loose: Color(0xFF5B8C74),
-    onThread: Color(0xFFFFFFFF),
+    action: Color(0xFF1C6A4A),
+    onAction: Color(0xFFFFFFFF),
+    mark: Color(0xFF1C6A4A),
+    empty: Color(0xFF1C6A4A),
+    rim: Color(0xFFD5DDD8),
     branch: Color(0xFF9A5312),
     wash: Color(0xFFDFEAE3),
     branchWash: Color(0xFFF2E2D1),
   );
 
   static const dark = StrandColors._(
-    ground: Color(0xFF0E1411),
-    raised: Color(0xFF18211C),
-    ink: Color(0xFFE6ECE8),
-    quiet: Color(0xFF9BABA2),
-    rule: Color(0xFF29342E),
-    thread: Color(0xFF79C79F),
-    loose: Color(0xFF5F9A7E),
-    onThread: Color(0xFF07150E),
+    ground: Color(0xFF171918),
+    raised: Color(0xFF222524),
+    ink: Color(0xFFECEEED),
+    quiet: Color(0xFFA6ACA9),
+    rule: Color(0xFF363A38),
+    thread: Color(0xFF2FA36F),
+    loose: Color(0xFF5E8E78),
+    action: Color(0xFF1D7A50),
+    onAction: Color(0xFFFFFFFF),
+    mark: Color(0xFFDDE1DF),
+    empty: Color(0xFFA6ACA9),
+    rim: Color(0xFF222524),
     branch: Color(0xFFE2A465),
-    wash: Color(0xFF1D2B24),
-    branchWash: Color(0xFF33261A),
+    wash: Color(0xFF303433),
+    branchWash: Color(0xFF3C2F22),
   );
 
   static StrandColors of(BuildContext c) =>
@@ -98,8 +126,8 @@ class StrandTheme extends StatelessWidget {
               seedColor: c.thread,
               brightness: base.brightness,
             ).copyWith(
-              primary: c.thread,
-              onPrimary: c.onThread,
+              primary: c.action,
+              onPrimary: c.onAction,
               surface: c.ground,
               onSurface: c.ink,
               outline: c.rule,
@@ -170,8 +198,8 @@ class StrandButton extends StatelessWidget {
       child: FilledButton(
         onPressed: onTap,
         style: FilledButton.styleFrom(
-          backgroundColor: c.thread,
-          foregroundColor: c.onThread,
+          backgroundColor: c.action,
+          foregroundColor: c.onAction,
           minimumSize: const Size.fromHeight(60),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(

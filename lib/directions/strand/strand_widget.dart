@@ -131,13 +131,13 @@ class _Resume extends StatelessWidget {
     return Container(
       height: 48,
       decoration: BoxDecoration(
-        color: c.thread,
+        color: c.action,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(PIcon.play(context), size: 20, color: c.onThread),
+          Icon(PIcon.play(context), size: 20, color: c.onAction),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
@@ -149,7 +149,7 @@ class _Resume extends StatelessWidget {
                 16,
                 weight: 640,
                 height: 1.1,
-                color: c.onThread,
+                color: c.onAction,
               ),
             ),
           ),

@@ -410,7 +410,7 @@ class _StrandWelcomeState extends State<StrandWelcome>
                     decoration: BoxDecoration(
                       color: Color.lerp(
                         c.quiet.withValues(alpha: .45),
-                        c.thread,
+                        c.mark,
                         here,
                       ),
                       borderRadius: BorderRadius.circular(4),
@@ -499,7 +499,7 @@ class _StrandWelcomeState extends State<StrandWelcome>
       BoxDecoration(
         color: color ?? c.raised,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: c.rule),
+        border: Border.all(color: c.rim),
         boxShadow: [
           if (shadow)
             const BoxShadow(
@@ -709,7 +709,7 @@ class _StrandWelcomeState extends State<StrandWelcome>
     final c = StrandColors.of(context);
     OutlineInputBorder border(double width) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: c.thread, width: width),
+      borderSide: BorderSide(color: c.mark, width: width),
     );
     return Padding(
       padding: const EdgeInsets.all(20),
@@ -770,7 +770,7 @@ class _StepLabel extends StatelessWidget {
             14.5 * scale,
             weight: 640,
             height: 1.25,
-            color: StrandColors.of(context).thread,
+            color: StrandColors.of(context).mark,
           ),
         ),
         SizedBox(height: 3 * scale),

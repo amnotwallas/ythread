@@ -80,7 +80,7 @@ class _StrandWordsState extends State<StrandWords> {
         hintStyle: strandType(
           17,
           weight: 520,
-          color: StrandColors.of(context).thread,
+          color: StrandColors.of(context).empty,
         ),
       ),
     ),
@@ -153,7 +153,7 @@ class _StrandAddStepState extends State<StrandAddStep> {
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 12),
         hintText: context.tr('Add a step'),
-        hintStyle: strandType(17, weight: 520, color: c.thread),
+        hintStyle: strandType(17, weight: 520, color: c.empty),
       ),
     );
   }

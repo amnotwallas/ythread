@@ -27,7 +27,7 @@ class StrandLanguageButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           textStyle: strandType(16.5, weight: 560, height: 1.25),
         ),
-        icon: Icon(PIcon.language(context), size: 21, color: c.thread),
+        icon: Icon(PIcon.language(context), size: 21, color: c.mark),
         label: Text(now),
       ),
     );
@@ -90,7 +90,7 @@ class _LanguageSheet extends StatelessWidget {
                               ? Icon(
                                   PIcon.check(context),
                                   size: 24,
-                                  color: c.thread,
+                                  color: c.mark,
                                 )
                               : null,
                         ),

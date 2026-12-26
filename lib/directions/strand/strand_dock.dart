@@ -75,7 +75,7 @@ class StrandDock extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: c.raised,
                   borderRadius: BorderRadius.circular(_outer),
-                  border: Border.all(color: c.rule),
+                  border: Border.all(color: c.rim),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x1A15201B),
@@ -186,7 +186,7 @@ class _ActionState extends State<_Action> {
             child: Icon(
               PIcon.pause(context),
               size: 26,
-              color: StrandColors.of(context).thread,
+              color: StrandColors.of(context).mark,
             ),
           ),
         ],
@@ -241,7 +241,7 @@ class _Step extends StatelessWidget {
                           13.5,
                           weight: 600,
                           height: 1.2,
-                          color: c.thread,
+                          color: c.mark,
                         ),
                       ),
                       Text(
@@ -258,13 +258,13 @@ class _Step extends StatelessWidget {
                   width: 46,
                   height: 46,
                   decoration: BoxDecoration(
-                    color: paused ? c.thread : c.wash,
+                    color: paused ? c.action : c.wash,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     paused ? PIcon.play(context) : PIcon.forward(context),
                     size: 23,
-                    color: paused ? c.onThread : c.thread,
+                    color: paused ? c.onAction : c.mark,
                   ),
                 ),
               ],
@@ -299,7 +299,7 @@ class _Places extends StatelessWidget {
 
     Widget place(int i, String name, StrandGlyph glyph) {
       final on = i == index;
-      final color = on ? c.thread : c.quiet;
+      final color = on ? c.mark : c.quiet;
       final label = context.tr(name);
       return Expanded(
         child: Semantics(
