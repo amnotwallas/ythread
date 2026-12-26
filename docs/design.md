@@ -19,7 +19,7 @@ The thread is the path of the snail. Behind it is the trail it left, which is wh
 | Knot | A task or step that is done: its loop pulled tight |
 | Clock | Something today that has an hour |
 | Ball | Tasks without a date, wound up out of the way |
-| Branch, in amber | A captured thought |
+| Loose end, in amber | A captured thought |
 | Slack loop | The time you were away |
 | Tangle with one strand pulled free | Overwhelmed mode |
 
@@ -53,6 +53,15 @@ One list, in three parts: Today, Upcoming and Someday.
 - Tapping a row opens the task, where it can be started, marked as done or moved. Nothing is marked by a tap on the list. The task in progress leads to Today.
 - A task that starts goes to the front of Today, after what was finished, so the list keeps the order of the path.
 - Someday stays wound up until it is opened.
+
+## Inbox
+
+The thoughts that were set aside, the latest first, each on a loose end of the thread.
+
+- A row is the thought and nothing else. When it was captured does not help to decide.
+- Loose ends take turns at a few shapes, so two in a row never look alike. None has a loop, because a loop is a task.
+- Tapping a row opens three choices: make it a task, which leaves it in Someday, add it to the task in progress, by name, or let it go.
+- A sorted thought keeps its row, with a way to undo it, until the next visit. Its end becomes a loop if it is now a task, or is drawn in if it was let go. The rest of the list does not move.
 
 ## The bottom piece
 

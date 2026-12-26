@@ -46,9 +46,11 @@ class AgendaItem {
 }
 
 class Capture {
-  Capture(this.text, this.when);
+  Capture(this.text, this.turn);
   final String text;
-  final String when;
+
+  /// Counts up as they come in.
+  final int turn;
 }
 
 class SampleState extends ChangeNotifier {
@@ -105,10 +107,11 @@ class SampleState extends ChangeNotifier {
     AgendaItem('Fix the squeaky door', AgendaSection.someday),
   ];
 
+  /// The latest first.
   final List<Capture> captures = [
-    Capture('Is the car insurance due this month?', '9:38'),
-    Capture('Reply to Ana about Saturday', '9:12'),
-    Capture('Buy printer paper', 'Yesterday'),
+    Capture('Is the car insurance due this month?', 2),
+    Capture('Reply to Ana about Saturday', 1),
+    Capture('Buy printer paper', 0),
   ];
 
   /// Low-effort suggestions cycled through by overwhelmed mode.
@@ -129,6 +132,7 @@ class SampleState extends ChangeNotifier {
   int pickIndex = 0;
   int nextIndex = 0;
   int keptNow = 0;
+  int _captured = 3;
   String? smallerStep;
 
   /// Takes back the last completed step.
@@ -234,10 +238,39 @@ class SampleState extends ChangeNotifier {
       ..when = when,
   );
 
-  void addStep(String text) => update(() {
-    steps.add(SampleStep(text));
-    _settle();
-  });
+  /// Each of these takes a thought out of the inbox and returns the way back.
+  VoidCallback makeTask(Capture thought) {
+    final item = AgendaItem(thought.text, AgendaSection.someday);
+    return _sort(
+      thought,
+      () => agenda.add(item),
+      undo: () => agenda.remove(item),
+    );
+  }
+
+  VoidCallback makeStep(Capture thought) {
+    final to = steps, step = SampleStep(thought.text);
+    return _sort(thought, () => to.add(step), undo: () => to.remove(step));
+  }
+
+  VoidCallback letGo(Capture thought) => _sort(thought, () {}, undo: () {});
+
+  VoidCallback _sort(
+    Capture thought,
+    VoidCallback change, {
+    required VoidCallback undo,
+  }) {
+    update(() {
+      captures.remove(thought);
+      change();
+    });
+    return () => update(() {
+      undo();
+      captures
+        ..add(thought)
+        ..sort((a, b) => b.turn - a.turn);
+    });
+  }
 
   void _settle() {
     current.done = finished;
@@ -256,7 +289,7 @@ class SampleState extends ChangeNotifier {
   }
 
   void capture(String text) => update(() {
-    captures.insert(0, Capture(text, 'Just now'));
+    captures.insert(0, Capture(text, _captured++));
     keptNow++;
   });
 }

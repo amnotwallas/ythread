@@ -133,6 +133,8 @@ class _StrandFocusState extends State<StrandFocus>
                       above: Strand.none,
                       below: Strand.none,
                       knot: Knot.branch,
+                      // The shape that never goes behind the thick thread.
+                      turn: 3,
                       knotY: 13,
                       padding: const EdgeInsets.fromLTRB(hang + 6, 0, edge, 20),
                       child: Text(
@@ -423,9 +425,11 @@ class StrandSheetRow extends StatelessWidget {
     this.text,
     this.choice, {
     super.key,
+    this.args = const [],
     this.action = false,
   });
   final String text;
+  final List<Object> args;
   final VoidCallback choice;
 
   /// Something to do, rather than one of several answers.
@@ -441,7 +445,7 @@ class StrandSheetRow extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(28, 16, 28, 16),
           child: Text(
-            context.tr(text),
+            context.tr(text, args),
             style: strandType(
               18,
               weight: action ? 620 : 520,

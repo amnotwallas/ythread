@@ -79,14 +79,12 @@ const _es = {
   'Important': 'Importante',
 
   // Inbox
-  'Nothing waiting. Thoughts you capture branch off here.':
-      'No hay nada pendiente. Las ideas que apartes llegan aquí.',
-  'Thoughts you set aside. Sort them whenever you like.':
-      'Ideas que apartaste. Ordénalas cuando quieras.',
+  'Nothing set aside': 'Nada apartado',
   'Make it a task': 'Hacerla tarea',
-  'Add as a step': 'Agregar como paso',
+  'Add to {0}': 'Agregar a {0}',
+  '{0}, now a task': '{0}, ahora es una tarea',
+  '{0}, let go': '{0}, la dejaste ir',
   'Let it go': 'Dejarla ir',
-  'Just now': 'Ahora mismo',
 
   // Focus and capture
   'Back to Today': 'Volver a Hoy',
@@ -189,11 +187,8 @@ const _es = {
   '2 steps': '2 pasos',
   'Fix the squeaky door': 'Arreglar la puerta que rechina',
   'Is the car insurance due this month?': '¿El seguro del auto vence este mes?',
-  '9:38': '9:38',
   'Reply to Ana about Saturday': 'Responderle a Ana sobre el sábado',
-  '9:12': '9:12',
   'Buy printer paper': 'Comprar papel para la impresora',
-  'Yesterday': 'Ayer',
   'Stand up and walk to the shelf': 'Levantarte y caminar al estante',
   'Take down the blue folder, nothing else': 'Bajar la carpeta azul, nada más',
   'Look for two minutes, then decide': 'Buscar dos minutos y luego decidir',

@@ -4,10 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ythread/app.dart';
 import 'package:ythread/directions/strand/strand_arrive.dart';
+import 'package:ythread/directions/strand/strand_inbox.dart';
 import 'package:ythread/directions/strand/strand_live_snail.dart';
 import 'package:ythread/directions/strand/strand_snail_path.dart';
 import 'package:ythread/directions/strand/strand_style.dart';
 import 'package:ythread/prototype/review_home.dart';
+import 'package:ythread/prototype/sample_state.dart';
 import 'package:ythread/prototype/strings.dart';
 
 Future<void> _loadFonts() =>
@@ -653,6 +655,98 @@ void main() {
       }
     }
     expect(missingStrings, isEmpty);
+  });
+
+  group('a thought in Inbox', () {
+    const thought = 'Reply to Ana about Saturday';
+    SampleState state(WidgetTester t) =>
+        SampleScope.of(t.element(find.byType(StrandInbox)));
+    Future<void> choose(WidgetTester t, String choice) async {
+      await t.tap(find.text(thought));
+      await t.pumpAndSettle();
+      await t.tap(find.text(choice));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('opens anywhere on its row, and nothing happens to it yet', (
+      t,
+    ) async {
+      await _open(t, '/inbox');
+      await t.tapAt(Offset(400, t.getCenter(find.text(thought)).dy));
+      await t.pumpAndSettle();
+      expect(find.text('Make it a task'), findsOneWidget);
+      expect(find.text('Add to Renew passport'), findsOneWidget);
+      await t.tapAt(const Offset(200, 100));
+      await t.pumpAndSettle();
+      expect(state(t).captures, hasLength(3));
+      expect(find.text('Undo'), findsNothing);
+    });
+
+    testWidgets('can be sorted and taken back, and the list stays still', (
+      t,
+    ) async {
+      await _open(t, '/inbox');
+      final s = state(t);
+      final before = [...s.captures];
+      final next = t.getRect(find.text('Buy printer paper'));
+      for (final (choice, there) in [
+        ('Make it a task', () => s.agenda.any((a) => a.title == thought)),
+        ('Add to Renew passport', () => s.steps.any((a) => a.text == thought)),
+        ('Let it go', () => true),
+      ]) {
+        await choose(t, choice);
+        expect(s.captures, hasLength(2), reason: choice);
+        expect(there(), isTrue, reason: choice);
+        expect(t.getRect(find.text('Buy printer paper')), next);
+        await t.tap(find.text('Undo'));
+        await t.pumpAndSettle();
+        expect(s.captures, before, reason: choice);
+        if (choice != 'Let it go') expect(there(), isFalse, reason: choice);
+      }
+    });
+
+    testWidgets('leaves its row on the next visit', (t) async {
+      await _open(t, '/inbox');
+      await choose(t, 'Let it go');
+      expect(find.text(thought), findsWidgets);
+      await t.tap(find.text('Today'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Inbox'));
+      await t.pumpAndSettle();
+      expect(find.text(thought), findsNothing);
+      expect(find.text('Buy printer paper'), findsOneWidget);
+      expect(find.text('Undo'), findsNothing);
+    });
+
+    testWidgets('fits small and enlarged-text screens, sorted or not', (
+      t,
+    ) async {
+      for (final language in ['en', 'es']) {
+        for (final (size, text) in [
+          (const Size(320, 568), 1.0),
+          (const Size(360, 740), 2.0),
+        ]) {
+          await _open(t, '/inbox', size: size, text: text, language: language);
+          final s = state(t);
+          s.capture('Ask Luis if he still has the ladder I lent him in June');
+          await t.pumpAndSettle();
+          await t.tap(find.textContaining('Luis'));
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull, reason: '$size $language');
+          await t.ensureVisible(find.byType(StrandButton).last);
+          await t.tap(find.byType(StrandButton).last);
+          await t.pumpAndSettle();
+          expect(s.captures, hasLength(3));
+          expect(t.takeException(), isNull, reason: '$size $language');
+          s.update(s.captures.clear);
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull, reason: '$size $language');
+          await t.pumpWidget(const SizedBox());
+        }
+      }
+      missingStrings.removeWhere((m) => m.contains('Luis'));
+      expect(missingStrings, isEmpty, reason: 'not in Spanish yet');
+    });
   });
 
   testWidgets('the last row of a list can be scrolled clear of the piece', (

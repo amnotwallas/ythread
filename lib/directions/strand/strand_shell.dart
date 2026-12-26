@@ -7,6 +7,7 @@ import 'strand_agenda.dart';
 import 'strand_arrive.dart';
 import 'strand_dock.dart';
 import 'strand_icons.dart';
+import 'strand_inbox.dart';
 import 'strand_settings.dart';
 import 'strand_style.dart';
 import 'strand_thread.dart';
@@ -131,7 +132,7 @@ class _StrandShellState extends State<StrandShell>
                     child: switch (i) {
                       0 => StrandToday(openAgenda: () => _go(1)),
                       1 => StrandAgenda(openToday: () => _go(0)),
-                      _ => const _Inbox(),
+                      _ => const StrandInbox(),
                     },
                   ),
                 ),
@@ -228,142 +229,4 @@ class StrandHeader extends StatelessWidget {
       ],
     ),
   );
-}
-
-class _Inbox extends StatefulWidget {
-  const _Inbox();
-
-  @override
-  State<_Inbox> createState() => _InboxState();
-}
-
-class _InboxState extends State<_Inbox> {
-  Capture? open;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = StrandColors.of(context);
-    final s = SampleScope.of(context);
-    final selected = s.captures.contains(open) ? open : s.captures.firstOrNull;
-
-    void settle(Capture item, {bool toAgenda = false, bool toTask = false}) =>
-        s.update(() {
-          s.captures.remove(item);
-          if (toAgenda) {
-            s.agenda.add(AgendaItem(item.text, AgendaSection.someday));
-          }
-          if (toTask) s.addStep(item.text);
-        });
-
-    return Column(
-      children: [
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) => SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: box.maxHeight),
-                child: IntrinsicHeight(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      OnThread(
-                        padding: const EdgeInsets.fromLTRB(hang, 18, edge, 18),
-                        child: Text(
-                          context.tr(
-                            s.captures.isEmpty
-                                ? 'Nothing waiting. Thoughts you capture branch off here.'
-                                : 'Thoughts you set aside. Sort them whenever you like.',
-                          ),
-                          style: strandType(17, color: c.quiet),
-                        ),
-                      ),
-                      for (final item in s.captures)
-                        OnThread(
-                          knot: Knot.branch,
-                          knotY: 26,
-                          padding: const EdgeInsets.fromLTRB(
-                            hang + 6,
-                            0,
-                            edge,
-                            0,
-                          ),
-                          child: InkWell(
-                            onTap: () => setState(() => open = item),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 13),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    context.tr(item.text),
-                                    style: strandType(
-                                      18,
-                                      weight: 520,
-                                      height: 1.35,
-                                    ),
-                                  ),
-                                  Text(
-                                    context.tr(item.when),
-                                    style: strandType(15, color: c.quiet),
-                                  ),
-                                  AnimatedSize(
-                                    duration: motion(context, Motion.swap),
-                                    curve: Motion.ease,
-                                    alignment: Alignment.topLeft,
-                                    child: item != selected
-                                        ? const SizedBox(width: double.infinity)
-                                        : Wrap(
-                                            spacing: 20,
-                                            children: [
-                                              StrandTextButton(
-                                                label: context.tr(
-                                                  'Make it a task',
-                                                ),
-                                                align: Alignment.centerLeft,
-                                                color: c.thread,
-                                                onTap: () => settle(
-                                                  item,
-                                                  toAgenda: true,
-                                                ),
-                                              ),
-                                              StrandTextButton(
-                                                label: context.tr(
-                                                  'Add as a step',
-                                                ),
-                                                align: Alignment.centerLeft,
-                                                color: c.thread,
-                                                onTap: () =>
-                                                    settle(item, toTask: true),
-                                              ),
-                                              StrandTextButton(
-                                                label: context.tr('Let it go'),
-                                                align: Alignment.centerLeft,
-                                                color: c.quiet,
-                                                onTap: () => settle(item),
-                                              ),
-                                            ],
-                                          ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      Expanded(
-                        child: OnThread(
-                          child: SizedBox(
-                            height: MediaQuery.paddingOf(context).bottom + 12,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }

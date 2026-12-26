@@ -20,6 +20,8 @@ enum Knot {
   /// A loop still open. Every task has its own.
   ahead,
   time,
+
+  /// A thought, on a loose end of its own.
   branch,
 
   /// The snail, on the task in progress.
@@ -99,16 +101,16 @@ class LooseThread {
         ));
       }
     }
-    return LooseThread._(ribbon, at.length - 1, over);
+    return LooseThread._(ribbon, at, over);
   }
 
-  LooseThread._(this._ribbon, this._end, this._over);
+  LooseThread._(this._ribbon, this._at, this._over);
 
   static const _steps = 12;
   static const _thin = 1.5, _thick = 2.7;
 
   final Path Function(int from, int to) _ribbon;
-  final int _end;
+  final List<Offset> _at;
   final List<({int end, Path gap, double width, Path thread})> _over;
 
   static Offset _unit(Offset o) =>
@@ -121,9 +123,14 @@ class LooseThread {
         side(c, d, a) * side(c, d, b) < 0;
   }
 
+  int _until(double shown) => ((_at.length - 1) * shown).round();
+
+  /// Where it ends when only [shown] of it is out.
+  Offset tip(double shown) => _at[_until(shown)];
+
   /// Draws as much of it as is [shown], from the start.
   void paint(Canvas canvas, Color thread, Color ground, {double shown = 1}) {
-    final end = (_end * shown).round();
+    final end = _until(shown);
     final fill = Paint()..color = thread;
     canvas.drawPath(_ribbon(0, end), fill);
     for (final o in _over) {
@@ -159,26 +166,33 @@ class _Hang {
 
   late final double side, width, height, lean;
 
-  /// How far to the side the thread hangs around its loop.
-  double get _rest => -side * width * .72;
+  /// How far to the side the thread hangs around its loop, or is pulled by a
+  /// loose end.
+  static double _rest(String? seed) {
+    if (seed == null) return 0;
+    if (LooseEnd._of(seed) case final end?) return end._rest;
+    final hang = _Hang(seed);
+    return -hang.side * hang.width * .72;
+  }
 
   static const straight = (x: 0.0, slope: 0.0);
 
   /// Where the threads of two rows meet: halfway between them, on a slant.
   static _Joint join(String? before, String? after) {
-    final a = before == null ? 0.0 : _Hang(before)._rest;
-    final b = after == null ? 0.0 : _Hang(after)._rest;
+    final a = _rest(before), b = _rest(after);
     return (x: (a + b) / 2, slope: (b - a) / 32);
   }
 
   /// Guides from [top] to [bottom]. [open] is the size of the loop at [loopY];
-  /// at 0 it is pulled tight, onto the line of the thread.
+  /// at 0 it is pulled tight, onto the line of the thread. [pull] is how far
+  /// the thread is from its place at [through].
   List<Offset> guides(
     double top,
     double bottom, {
     required _Joint enter,
     required _Joint leave,
     double? through,
+    double pull = 0,
     double? loopY,
     double open = 1,
   }) {
@@ -191,7 +205,9 @@ class _Hang {
     void sway(double from, double to) {
       final gap = to - from;
       if (gap < 110) return;
-      final by = math.min(9.0, gap * .06) * -side;
+      // Goes on the way it came in, or there would be a corner.
+      final way = from == top && enter.slope != 0 ? enter.slope.sign : -side;
+      final by = math.min(9.0, gap * .06) * way;
       out
         ..add(on(by, from + gap * .34))
         ..add(on(-by, from + gap * .68));
@@ -218,14 +234,14 @@ class _Hang {
         final dx = side * w * (x - .42), dy = h * y;
         out.add(
           on(
-            dx * math.cos(lean) - dy * math.sin(lean) * .6,
+            pull * (1 - open) + dx * math.cos(lean) - dy * math.sin(lean) * .6,
             loopY + dx * math.sin(lean) + dy * math.cos(lean),
           ),
         );
       }
       last = loopY + h * 2;
     } else if (loopY ?? through case final y?) {
-      out.add(on(0, y));
+      out.add(on(pull, y));
       last = y;
     }
     sway(last, bottom);
@@ -234,6 +250,68 @@ class _Hang {
 }
 
 typedef _Joint = ({double x, double slope});
+
+/// The end of thread a thought hangs from. The shapes take turns, so that two
+/// in a row never look alike. None has a loop: that is a task.
+class LooseEnd {
+  const LooseEnd._(this._turn);
+
+  static LooseEnd? _of(String seed) => seed.startsWith('~')
+      ? LooseEnd._(int.parse(seed.substring(1)) % _shapes.length)
+      : null;
+
+  /// Stands for the thought that came in at [turn] in [OnThread.before] and
+  /// [OnThread.after].
+  static String seed(int turn) => '~$turn';
+
+  final int _turn;
+
+  /// How far to the side it pulls the thread.
+  double get _rest => const [-4.0, 3.0, -2.0, 5.0, -5.0][_turn];
+
+  static const _tip = Offset(19, 0);
+
+  /// Leaves the thread about where the row begins and goes its own way.
+  List<Offset> _guides(_Joint from) => [
+    for (final d in const [-4.0, 0.0, 4.0])
+      Offset(from.x + from.slope * d, d - 25),
+    ..._shapes[_turn],
+    _tip,
+    _tip * 2 - _shapes[_turn].last,
+  ];
+
+  static const _shapes = [
+    // Hangs low and comes back up.
+    [Offset(-3, -10), Offset(-1, 3), Offset(6, 11), Offset(14, 8)],
+    // A wave.
+    [
+      Offset(8, -16),
+      Offset(13, -8),
+      Offset(7, -1),
+      Offset(6, 7),
+      Offset(14, 8),
+    ],
+    // Goes around the thread first.
+    [
+      Offset(-6, -15),
+      Offset(-12, -6),
+      Offset(-9, 5),
+      Offset(1, 6),
+      Offset(10, 1),
+    ],
+    // Reaches out and drops.
+    [Offset(1, -17), Offset(7, -15), Offset(16, -16), Offset(20, -8)],
+    // Crosses the thread and comes back under it.
+    [
+      Offset(7, -15),
+      Offset(7, -6),
+      Offset(-6, -2),
+      Offset(-9, 7),
+      Offset(3, 10),
+      Offset(13, 7),
+    ],
+  ];
+}
 
 /// Paints one row's worth of thread behind [child]. Rows are stacked without
 /// gaps so the segments join into a single line.
@@ -247,6 +325,7 @@ class OnThread extends StatelessWidget {
     this.knotY = 0,
     this.from = 0,
     this.seed = '',
+    this.turn,
     this.before,
     this.after,
     this.onSheet = false,
@@ -265,8 +344,12 @@ class OnThread extends StatelessWidget {
   /// Gives a loose thread its shape.
   final String seed;
 
-  /// The [seed] of the rows next to it when they carry a loop, so that the
-  /// thread runs through all of them as one curve.
+  /// Gives a thought its loose end. Once sorted, the row keeps it so that the
+  /// thread stays where it was.
+  final int? turn;
+
+  /// The [seed] of the rows next to it when they carry a loop or a loose end,
+  /// so that the thread runs through all of them as one curve.
   final String? before, after;
   final bool onSheet;
 
@@ -291,16 +374,31 @@ class OnThread extends StatelessWidget {
         );
       };
     }
+    // A thought is sorted from a sheet: its end moves once that is gone.
+    final wait = turn != null && knot != Knot.branch
+        ? Motion.sheetOut
+        : Duration.zero;
     return TweenAnimationBuilder(
-      // Loops tighten into knots, and the ball unwinds, instead of switching.
-      tween: Tween<double>(end: knot == Knot.done || knot == Knot.ball ? 1 : 0),
-      duration: motion(context, Motion.resize),
-      curve: Motion.calm,
-      builder: (context, tied, child) => CustomPaint(
+      // Loops tighten into knots, the ball unwinds and a loose end is drawn in,
+      // instead of switching.
+      tween: Tween<Offset>(
+        end: Offset(
+          knot == Knot.done || knot == Knot.ball ? 1 : 0,
+          knot == Knot.branch ? 1 : 0,
+        ),
+      ),
+      duration: motion(context, wait + Motion.resize),
+      curve: Interval(
+        wait.inMilliseconds / (wait + Motion.resize).inMilliseconds,
+        1,
+        curve: Motion.calm,
+      ),
+      builder: (context, form, child) => CustomPaint(
         painter: _RowPainter(
           StrandColors.of(context),
           this,
-          tied,
+          form.dx,
+          form.dy,
           arrive,
           height,
           () => (context.findRenderObject()! as RenderBox)
@@ -325,8 +423,15 @@ class OnThread extends StatelessWidget {
 }
 
 class _RowPainter extends CustomPainter {
-  _RowPainter(this.c, this.row, this.tied, this.arrive, this.height, this.top)
-    : super(repaint: arrive?.clock);
+  _RowPainter(
+    this.c,
+    this.row,
+    this.tied,
+    this.out,
+    this.arrive,
+    this.height,
+    this.top,
+  ) : super(repaint: arrive?.clock);
   final Arrive? arrive;
 
   /// Of the screen, and where on it the row begins.
@@ -338,6 +443,9 @@ class _RowPainter extends CustomPainter {
   final StrandColors c;
   final OnThread row;
   final double tied;
+
+  /// How much of the loose end is out.
+  final double out;
 
   static const thin = 2.5;
   static const thick = 8.0;
@@ -427,39 +535,35 @@ class _RowPainter extends CustomPainter {
           )
           ..restore();
       case Knot.branch:
-        // Leaves the thread above and reaches the row's own knot.
-        final branch = Path()
-          ..moveTo(threadX, knotY - 24)
-          ..cubicTo(
-            threadX,
-            knotY - 8,
-            threadX + 6,
-            knotY,
-            threadX + 22,
-            knotY,
-          );
-        final line = branch.computeMetrics().first;
-        canvas.drawPath(
-          line.extractPath(0, line.length * _set),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = thin
-            ..strokeCap = StrokeCap.round
-            ..color = c.branch,
-        );
-        canvas.drawCircle(
-          line.getTangentForOffset(line.length * _set)!.position,
-          5 * _set,
-          Paint()..color = c.branch,
-        );
+        break;
     }
+    _end(canvas, at);
+  }
+
+  void _end(Canvas canvas, Offset at) {
+    final shown = out * _set, turn = row.turn;
+    if (shown == 0 || turn == null) return;
+    final seed = LooseEnd.seed(turn);
+    final from = _Hang.join(row.before, seed);
+    final thread = LooseThread([
+      for (final o in LooseEnd._of(seed)!._guides(from)) at + o,
+    ])..paint(canvas, c.branch, _ground, shown: shown);
+    canvas.drawCircle(
+      thread.tip(shown),
+      4.5 * span(shown, 0, .6),
+      Paint()..color = c.branch,
+    );
   }
 
   void _loose(Canvas canvas, Size size, double y0, double y1, {double? loopY}) {
     if (y1 - y0 < 1) return;
     final OnThread(:above, :below, :knot, :seed, :before, :after) = row;
     // Tied or not, a task keeps its place in the curve.
-    final own = knot == Knot.ahead || knot == Knot.done ? seed : null;
+    final own = row.turn != null
+        ? LooseEnd.seed(row.turn!)
+        : knot == Knot.ahead || knot == Knot.done
+        ? seed
+        : null;
     LooseThread(
       _Hang(seed).guides(
         y0,
@@ -470,9 +574,10 @@ class _RowPainter extends CustomPainter {
         leave: y1 < size.height || below != Strand.ahead
             ? _Hang.straight
             : _Hang.join(own, after),
-        through: knot == Knot.time ? row.knotY : null,
+        through: knot == Knot.time || row.turn != null ? row.knotY : null,
+        pull: row.turn == null ? 0 : _Hang._rest(own) * 1.2,
         loopY: loopY,
-        open: (1 - tied) * _set,
+        open: (1 - tied) * (1 - out) * _set,
       ),
     ).paint(canvas, c.loose, _ground);
   }
@@ -607,12 +712,14 @@ class _RowPainter extends CustomPainter {
       o.height != height ||
       o.row.lag != row.lag ||
       o.tied != tied ||
+      o.out != out ||
       o.row.above != row.above ||
       o.row.below != row.below ||
       o.row.knot != row.knot ||
       o.row.knotY != row.knotY ||
       o.row.from != row.from ||
       o.row.seed != row.seed ||
+      o.row.turn != row.turn ||
       o.row.before != row.before ||
       o.row.after != row.after ||
       o.row.onSheet != row.onSheet;
