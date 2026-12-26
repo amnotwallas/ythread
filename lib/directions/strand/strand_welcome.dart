@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import '../../prototype/motion.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
+import '../../prototype/welcomed.dart';
 import 'strand_language.dart';
 import 'strand_shell.dart';
 import 'strand_opening.dart';
@@ -159,6 +160,7 @@ class _StrandWelcomeState extends State<StrandWelcome>
   }
 
   void _leave() {
+    unawaited(setWelcomed());
     _focus.unfocus();
     Navigator.of(context).pushReplacement(fadeTo(context, const StrandShell()));
   }

@@ -96,7 +96,7 @@ The system launch screen already shows the shell, asleep, so there is no empty m
 
 It shows only when the app really starts. Coming back from the background returns to the same screen as it was.
 
-The welcome is meant to appear once. Nothing is saved yet, so the prototype always opens as a first launch.
+The welcome appears once. It counts as seen on reaching Today, by either way out; closing the app before that shows it again. That is the only thing the prototype keeps: an empty file on the device, left out of backups.
 
 ## Welcome
 

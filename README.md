@@ -4,7 +4,7 @@ Your thread, your pace.
 
 yThread is a local-first app for Android and iOS that helps you start tasks, set distracting thoughts aside, and resume exactly where you left off. Its snail takes its time and always carries its place with it.
 
-**Status: design prototype.** The screens run on sample data in English and Spanish. Nothing is saved yet, and there are no notifications or home-screen widgets.
+**Status: design prototype.** The screens run on sample data in English and Spanish. Nothing you do is saved yet, only that you have seen the welcome, and there are no notifications or home-screen widgets.
 
 ## Run it
 
@@ -14,7 +14,7 @@ Requires Flutter 3.47 or later.
 flutter run
 ```
 
-The app opens as on a first launch. To open one screen directly, pass its name:
+The welcome shows once; reinstall the app or open `/first-launch` to see it again. To open one screen directly, pass its name:
 
 ```bash
 flutter run --route /focus

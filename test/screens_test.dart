@@ -11,6 +11,7 @@ import 'package:ythread/directions/strand/strand_style.dart';
 import 'package:ythread/prototype/review_home.dart';
 import 'package:ythread/prototype/sample_state.dart';
 import 'package:ythread/prototype/strings.dart';
+import 'package:ythread/prototype/welcomed.dart';
 
 Future<void> _loadFonts() =>
     (FontLoader('AtkinsonNext')..addFont(
@@ -28,6 +29,7 @@ Future<void> _open(
   double text = 1,
   Brightness brightness = Brightness.light,
   String language = 'en',
+  bool welcomed = false,
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -38,7 +40,7 @@ Future<void> _open(
   t.platformDispatcher.localesTestValue = [Locale(language)];
   addTearDown(t.view.reset);
   addTearDown(t.platformDispatcher.clearAllTestValues);
-  await t.pumpWidget(PrototypeApp(initialRoute: route));
+  await t.pumpWidget(PrototypeApp(initialRoute: route, welcomed: welcomed));
   await t.pump(const Duration(milliseconds: 800));
   await t.pumpAndSettle(const Duration(milliseconds: 50));
 }
@@ -830,8 +832,36 @@ void main() {
   });
 
   testWidgets('later launches wake the snail and open Today', (t) async {
-    await _open(t, '/loading-again');
+    await _open(t, '/', welcomed: true);
     expect(find.text('Resume'), findsOneWidget);
+  });
+
+  testWidgets('the welcome counts as seen on reaching Today', (t) async {
+    final calls = <String>[];
+    void answer(Future<Object?>? Function(MethodCall)? handler) => t
+        .binding
+        .defaultBinaryMessenger
+        .setMockMethodCallHandler(welcomedChannel, handler);
+    addTearDown(() => answer(null));
+    answer((call) async {
+      calls.add(call.method);
+      return null;
+    });
+    await _open(t, '/');
+    await t.tap(find.text('Skip'));
+    await t.pumpAndSettle();
+    // Closing the app here would show it again.
+    expect(calls, isEmpty);
+    await t.tap(find.text('Not now'));
+    await t.pumpAndSettle();
+    expect(calls, ['write']);
+
+    answer((call) async => true);
+    expect(await wasWelcomed(), isTrue);
+    // A phone that cannot tell shows the welcome and still opens the app.
+    answer((call) async => throw PlatformException(code: 'read'));
+    expect(await wasWelcomed(), isFalse);
+    await setWelcomed();
   });
 
   test('text colours reach WCAG AA', () {

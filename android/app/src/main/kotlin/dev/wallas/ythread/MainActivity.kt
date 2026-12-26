@@ -3,6 +3,10 @@ package dev.wallas.ythread
 import android.os.Build
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.IOException
 
 class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -12,5 +16,25 @@ class MainActivity : FlutterActivity() {
             splashScreen.setOnExitAnimationListener { it.remove() }
         }
         super.onCreate(savedInstanceState)
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        // An empty file says the welcome was seen. This folder is never backed up.
+        val seen = File(noBackupFilesDir, "welcomed")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.wallas.ythread/welcomed")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "read" -> result.success(seen.exists())
+                    "write" ->
+                        try {
+                            seen.createNewFile()
+                            result.success(null)
+                        } catch (e: IOException) {
+                            result.error("write", e.message, null)
+                        }
+                    else -> result.notImplemented()
+                }
+            }
     }
 }

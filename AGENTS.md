@@ -6,7 +6,7 @@ yThread helps people start a task, set distracting thoughts aside and return to 
 
 ## Scope
 
-- The app is a design prototype. Do not add storage, notifications, native widgets or other product logic until the maintainer approves that phase.
+- The app is a design prototype. Do not add storage, notifications, native widgets or other product logic until the maintainer approves that phase. The one exception is `lib/prototype/welcomed.dart`, which remembers that the welcome was seen.
 - It targets Android and iOS from one Flutter codebase. A change is done when it works on both.
 - Never add accounts, analytics, telemetry, ads, a backend or a required internet connection.
 - No streaks, scores, points or mandatory timers.

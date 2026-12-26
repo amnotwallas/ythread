@@ -7,11 +7,12 @@ import 'prototype/sample_state.dart';
 import 'prototype/strings.dart';
 
 /// Every screen is addressable by name, such as `/today` or `/focus`. `/` opens
-/// the app as on a first launch, and `/review` lists all screens when
-/// [allScreens] is on.
+/// the app, with the welcome unless it was already seen, and `/review` lists
+/// all screens when [allScreens] is on.
 class PrototypeApp extends StatefulWidget {
-  const PrototypeApp({super.key, this.initialRoute});
+  const PrototypeApp({super.key, this.initialRoute, this.welcomed = false});
   final String? initialRoute;
+  final bool welcomed;
 
   @override
   State<PrototypeApp> createState() => _PrototypeAppState();
@@ -21,14 +22,13 @@ class _PrototypeAppState extends State<PrototypeApp> {
   final state = SampleState();
 
   Route<void> _route(RouteSettings settings) {
-    final name = settings.name!.substring(1);
+    var name = settings.name!.substring(1);
+    if (name.isEmpty) name = widget.welcomed ? 'loading-again' : 'first-launch';
     return MaterialPageRoute<void>(
       settings: settings,
       builder: (_) => allScreens && name == 'review'
           ? const ReviewHome()
-          : StrandTheme(
-              child: strandScreen(name.isEmpty ? 'first-launch' : name),
-            ),
+          : StrandTheme(child: strandScreen(name)),
     );
   }
 

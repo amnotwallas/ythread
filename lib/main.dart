@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app.dart';
+import 'prototype/welcomed.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   LicenseRegistry.addLicense(() async* {
@@ -15,5 +16,5 @@ void main() {
       ),
     );
   });
-  runApp(const PrototypeApp());
+  runApp(PrototypeApp(welcomed: await wasWelcomed()));
 }
