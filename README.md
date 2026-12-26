@@ -2,11 +2,11 @@
 
 Your thread, your pace.
 
-yThread is a local-first app for Android and iOS that helps you start tasks, set distracting thoughts aside, and resume exactly where you left off. The lowercase y is you, and a path that branches off and comes back to its thread.
+yThread is a local-first app for Android and iOS that helps you start tasks, set distracting thoughts aside, and resume exactly where you left off. Its snail takes its time and always carries its place with it.
 
-**Status: design review.** This repository currently holds two interactive UI prototypes with sample data. There is no storage, notification or native widget code yet.
+**Status: design prototype.** The screens run on sample data in English and Spanish. Nothing is saved yet, and there are no notifications or home-screen widgets.
 
-## Run the prototypes
+## Run it
 
 Requires Flutter 3.47 or later.
 
@@ -14,14 +14,14 @@ Requires Flutter 3.47 or later.
 flutter run
 ```
 
-The app opens as on a first launch of the chosen direction, Strand. Settings, All screens lists every screen of both directions. To open one screen directly, pass its route, for example `flutter run --route /a/focus`. Direction A lives under `/a`, direction B under `/b`.
+The app opens as on a first launch. Settings, All screens lists every screen; to open one directly, pass its name, for example `flutter run --route /focus`.
 
 ```bash
 flutter test
 ```
 
-See [docs/design-review.md](docs/design-review.md) for the research, both directions and screenshots.
+Design decisions are in [docs/design.md](docs/design.md).
 
-## Fonts
+## Font
 
-Atkinson Hyperlegible Next and Mona Sans are bundled under the SIL Open Font License 1.1. Their licences are in `assets/fonts`.
+Atkinson Hyperlegible Next is bundled under the SIL Open Font License 1.1. Its licence is in `assets/fonts`.

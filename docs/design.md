@@ -1,0 +1,54 @@
+# Design
+
+## Principles
+
+- The largest element is the next step, not a timer or a list.
+- Capturing a thought never hides the step you are on.
+- No streaks, scores or mandatory timers.
+
+## The thread
+
+One line sits at a fixed position on the left and its form carries the state:
+
+| Form | Meaning |
+| --- | --- |
+| Solid | Done, or planned for today |
+| Thick | The step you are on |
+| Dotted | Still ahead |
+| Branch, in amber | A captured thought |
+| Slack loop | The time you were away |
+| Tangle with one strand pulled free | Overwhelmed mode |
+
+The line needs care in right-to-left layouts and very long lists. Home-screen widgets are too small for it, so they show only the step and its action.
+
+Type is Atkinson Hyperlegible Next, made for the Braille Institute to keep similar letters distinguishable.
+
+## The snail
+
+Snails take their time. The head is a y and the shell is a wound thread. The launcher icon is the snail alone; in the name, the word rides on its back. Files are in [logo](logo), with a simpler drawing for sizes up to 48 px.
+
+## Loading
+
+The system launch screen already shows the shell, asleep, so there is no empty moment. The snail looks out and rises. On the first launch it then stretches while its name lands on its back, and the same body becomes the welcome; a tap goes straight there. After that the loading only wakes the snail, in about a second, and Today opens.
+
+Nothing is saved yet, so the prototype always opens as a first launch.
+
+## Welcome
+
+One snail, stretched over three pages: the head ("One step at a time"), the back ("Set distractions aside") and the shell ("Return to your thread"). It then draws together and sits on the card where the first step is written.
+
+- The language follows the device. It can be changed on every page of the welcome and in Settings. Other languages fall back to English.
+- Every page can be skipped, and the back gesture returns to the previous one.
+
+## Accessibility and platform behaviour
+
+- Tests cover every screen at 360 × 640, 412 × 915 and 800 × 1200, and at 1.6× text size, in both languages and under both platform styles.
+- Text and button colour pairs meet a 4.5:1 contrast ratio in both themes.
+- Main screens are checked for labelled tap targets of at least 48 × 48.
+- Custom motion switches off when the system asks for reduced motion. An automated test covers the welcome only.
+- Navigation bar, icons, switches and page transitions follow each platform.
+
+## Not decided yet
+
+- Whether the capture button keeps its small y or gets a symbol of its own.
+- A trademark search for the snail.
