@@ -1,0 +1,537 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../prototype/motion.dart';
+import 'strand_opening.dart';
+import 'strand_snail.dart';
+import 'strand_style.dart';
+
+/// Done is taut, now is thick and what is still ahead hangs loose.
+enum Strand { none, done, now, ahead }
+
+enum Knot {
+  none,
+
+  /// A loop pulled tight.
+  done,
+
+  /// A loop still open. Every task has its own.
+  ahead,
+  time,
+  branch,
+
+  /// The snail, on the task in progress.
+  snail,
+
+  /// Thread wound up out of the way, and the same place once it is unwound.
+  ball,
+  unwound,
+}
+
+/// One smooth, loose thread. The curve is a cubic B-spline over its guides, so
+/// it has no corners, and it is drawn like a pen stroke: fuller on the way down
+/// and thin around the turns. Where it crosses itself, one side passes over.
+class LooseThread {
+  factory LooseThread(List<Offset> guides) {
+    final at = <Offset>[];
+    for (var i = 0; i + 3 < guides.length; i++) {
+      for (var j = 0; j < _steps; j++) {
+        final t = j / _steps, u = 1 - t;
+        at.add(
+          guides[i] * (u * u * u / 6) +
+              guides[i + 1] * ((3 * t * t * t - 6 * t * t + 4) / 6) +
+              guides[i + 2] * ((-3 * t * t * t + 3 * t * t + 3 * t + 1) / 6) +
+              guides[i + 3] * (t * t * t / 6),
+        );
+      }
+    }
+    // The curve touches a guide that has its neighbours evenly on both sides.
+    at.add(guides[guides.length - 2]);
+
+    final along = [
+      for (var i = 0; i < at.length; i++)
+        _unit(at[math.min(i + 1, at.length - 1)] - at[math.max(i - 1, 0)]),
+    ];
+    var width = [
+      for (final d in along)
+        mix(_thin, _thick, math.pow(math.max(0, d.dy), 1.6).toDouble()),
+    ];
+    for (var pass = 0; pass < 5; pass++) {
+      width = [
+        for (var i = 0; i < width.length; i++)
+          (width[math.max(i - 1, 0)] +
+                  2 * width[i] +
+                  width[math.min(i + 1, width.length - 1)]) /
+              4,
+      ];
+    }
+
+    Path ribbon(int from, int to) => Path()
+      ..addPolygon([
+        for (var i = from; i <= to; i++)
+          at[i] + Offset(-along[i].dy, along[i].dx) * (width[i] / 2),
+        for (var i = to; i >= from; i--)
+          at[i] - Offset(-along[i].dy, along[i].dx) * (width[i] / 2),
+      ], true);
+
+    final over = <({Path gap, double width, Path thread})>[];
+    for (var i = 0; i + 1 < at.length; i++) {
+      for (var j = i + 6; j < math.min(at.length - 1, i + 80); j++) {
+        if (!_cross(at[i], at[i + 1], at[j], at[j + 1])) continue;
+        int reach(int step) {
+          var n = j;
+          var length = 0.0;
+          while (n > 1 && n < at.length - 2 && length < 3.4) {
+            length += (at[n + step] - at[n]).distance;
+            n += step;
+          }
+          return n;
+        }
+
+        final a = reach(-1), b = reach(1);
+        over.add((
+          gap: Path()..addPolygon(at.sublist(a, b + 1), false),
+          width: width[j] + 2.6,
+          thread: ribbon(a - 1, b + 1),
+        ));
+      }
+    }
+    return LooseThread._(ribbon(0, at.length - 1), over);
+  }
+
+  LooseThread._(this._line, this._over);
+
+  static const _steps = 12;
+  static const _thin = 1.5, _thick = 2.7;
+
+  final Path _line;
+  final List<({Path gap, double width, Path thread})> _over;
+
+  static Offset _unit(Offset o) =>
+      o.distance == 0 ? const Offset(0, 1) : o / o.distance;
+
+  static bool _cross(Offset a, Offset b, Offset c, Offset d) {
+    double side(Offset p, Offset q, Offset r) =>
+        (q.dx - p.dx) * (r.dy - p.dy) - (q.dy - p.dy) * (r.dx - p.dx);
+    return side(a, b, c) * side(a, b, d) < 0 &&
+        side(c, d, a) * side(c, d, b) < 0;
+  }
+
+  void paint(Canvas canvas, Color thread, Color ground) {
+    final fill = Paint()..color = thread;
+    canvas.drawPath(_line, fill);
+    for (final o in _over) {
+      canvas
+        ..drawPath(
+          o.gap,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = o.width
+            ..color = ground,
+        )
+        ..drawPath(o.thread, fill);
+    }
+  }
+}
+
+/// The shape a loose thread takes, decided by [seed]. The same task always
+/// gets the same one: a loop that changed would look alive.
+class _Hang {
+  _Hang(String seed) {
+    var h = 7;
+    for (final unit in seed.codeUnits) {
+      h = (h * 31 + unit) & 0x3fffffff;
+    }
+    double pick(int bits, double a, double b) =>
+        mix(a, b, ((h >> bits) % 17) / 16);
+    side = (h >> 4).isEven ? 1 : -1;
+    width = pick(2, 13, 18.5);
+    height = pick(7, 8.5, 11);
+    lean = pick(11, -12, 16) * math.pi / 180;
+  }
+
+  late final double side, width, height, lean;
+
+  /// How far to the side the thread hangs around its loop.
+  double get _rest => -side * width * .72;
+
+  static const straight = (x: 0.0, slope: 0.0);
+
+  /// Where the threads of two rows meet: halfway between them, on a slant.
+  static _Joint join(String? before, String? after) {
+    final a = before == null ? 0.0 : _Hang(before)._rest;
+    final b = after == null ? 0.0 : _Hang(after)._rest;
+    return (x: (a + b) / 2, slope: (b - a) / 32);
+  }
+
+  /// Guides from [top] to [bottom]. [open] is the size of the loop at [loopY];
+  /// at 0 it is pulled tight, onto the line of the thread.
+  List<Offset> guides(
+    double top,
+    double bottom, {
+    required _Joint enter,
+    required _Joint leave,
+    double? through,
+    double? loopY,
+    double open = 1,
+  }) {
+    Offset on(double dx, double y) => Offset(threadX + dx, y);
+    List<Offset> end(_Joint at, double y) => [
+      for (final d in const [-4.0, 0.0, 4.0]) on(at.x + at.slope * d, y + d),
+    ];
+    final out = end(enter, top);
+
+    void sway(double from, double to) {
+      final gap = to - from;
+      if (gap < 110) return;
+      final by = math.min(9.0, gap * .06) * -side;
+      out
+        ..add(on(by, from + gap * .34))
+        ..add(on(-by, from + gap * .68));
+    }
+
+    var last = top;
+    if (loopY != null && open > .02) {
+      final w = width * open, h = height * open;
+      // The turns outside the loop need room; in a tight row the place where
+      // it meets the next one does their work.
+      bool fits(double y) =>
+          loopY + h * y > top + 14 && loopY + h * y < bottom - 14;
+      for (final (x, y) in const [
+        (-.3, -2.0),
+        (-.12, -.85),
+        (.72, 1.12),
+        (1.5, .55),
+        (1.5, -.55),
+        (.72, -1.12),
+        (-.12, .85),
+        (-.3, 2.0),
+      ]) {
+        if (y.abs() == 2 && !fits(y)) continue;
+        final dx = side * w * (x - .42), dy = h * y;
+        out.add(
+          on(
+            dx * math.cos(lean) - dy * math.sin(lean) * .6,
+            loopY + dx * math.sin(lean) + dy * math.cos(lean),
+          ),
+        );
+      }
+      last = loopY + h * 2;
+    } else if (loopY ?? through case final y?) {
+      out.add(on(0, y));
+      last = y;
+    }
+    sway(last, bottom);
+    return out..addAll(end(leave, bottom));
+  }
+}
+
+typedef _Joint = ({double x, double slope});
+
+/// Paints one row's worth of thread behind [child]. Rows are stacked without
+/// gaps so the segments join into a single line.
+class OnThread extends StatelessWidget {
+  const OnThread({
+    super.key,
+    required this.child,
+    this.above = Strand.done,
+    this.below = Strand.done,
+    this.knot = Knot.none,
+    this.knotY = 0,
+    this.from = 0,
+    this.seed = '',
+    this.before,
+    this.after,
+    this.onSheet = false,
+    this.padding = const EdgeInsets.fromLTRB(hang, 0, edge, 0),
+  });
+
+  final Widget child;
+  final Strand above, below;
+  final Knot knot;
+  final double knotY;
+
+  /// Where the thread begins, for rows that sit under the status bar.
+  final double from;
+
+  /// Gives a loose thread its shape.
+  final String seed;
+
+  /// The [seed] of the rows next to it when they carry a loop, so that the
+  /// thread runs through all of them as one curve.
+  final String? before, after;
+  final bool onSheet;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder(
+    // Loops tighten into knots, and the ball unwinds, instead of switching.
+    tween: Tween<double>(end: knot == Knot.done || knot == Knot.ball ? 1 : 0),
+    duration: motion(context, Motion.resize),
+    curve: Motion.calm,
+    builder: (context, tied, child) => CustomPaint(
+      painter: _RowPainter(StrandColors.of(context), this, tied),
+      child: child,
+    ),
+    child: Padding(padding: padding, child: child),
+  );
+}
+
+class _RowPainter extends CustomPainter {
+  _RowPainter(this.c, this.row, this.tied);
+  final StrandColors c;
+  final OnThread row;
+  final double tied;
+
+  static const thin = 2.5;
+  static const thick = 8.0;
+
+  Color get _ground => row.onSheet ? c.raised : c.ground;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final OnThread(:above, :below, :knot, :knotY, :from) = row;
+    final loops = knot == Knot.ahead || knot == Knot.done;
+    if (from > 0) {
+      canvas.drawCircle(
+        Offset(threadX, from),
+        thin / 2,
+        Paint()..color = c.thread,
+      );
+    }
+    if (knot == Knot.ahead ||
+        (above == Strand.ahead && below == Strand.ahead)) {
+      _loose(canvas, size, 0, size.height, loopY: loops ? knotY : null);
+    } else {
+      final split = knot == Knot.none ? from : knotY;
+      if (split > from) _segment(canvas, size, above, from, split);
+      _segment(canvas, size, below, split, size.height);
+    }
+
+    final at = Offset(threadX, knotY);
+    switch (knot) {
+      case Knot.none:
+        break;
+      case Knot.done || Knot.ahead:
+        _tie(canvas, at);
+      case Knot.ball || Knot.unwound:
+        _ball(canvas, at);
+      case Knot.snail:
+        canvas
+          ..save()
+          ..translate(at.dx, at.dy)
+          ..rotate(math.pi / 2)
+          ..scale(-.15, .15)
+          ..translate(-Snail.shellX, -212.5);
+        Snail.paint(
+          canvas,
+          thread: c.thread,
+          shell: c.branch,
+          grow: 0,
+          head: 0,
+        );
+        canvas.restore();
+      case Knot.time:
+        final hands = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = c.ink;
+        canvas
+          ..drawCircle(at, 10, Paint()..color = _ground)
+          ..drawCircle(at, 9, hands)
+          ..drawPath(
+            Path()
+              ..moveTo(at.dx, at.dy - 4.5)
+              ..lineTo(at.dx, at.dy)
+              ..lineTo(at.dx + 3, at.dy + 2),
+            hands,
+          );
+      case Knot.branch:
+        // Leaves the thread above and reaches the row's own knot.
+        canvas.drawPath(
+          Path()
+            ..moveTo(threadX, knotY - 24)
+            ..cubicTo(
+              threadX,
+              knotY - 8,
+              threadX + 6,
+              knotY,
+              threadX + 22,
+              knotY,
+            ),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = thin
+            ..strokeCap = StrokeCap.round
+            ..color = c.branch,
+        );
+        canvas.drawCircle(
+          Offset(threadX + 22, knotY),
+          5,
+          Paint()..color = c.branch,
+        );
+    }
+  }
+
+  void _loose(Canvas canvas, Size size, double y0, double y1, {double? loopY}) {
+    if (y1 - y0 < 1) return;
+    final OnThread(:above, :below, :knot, :seed, :before, :after) = row;
+    // Tied or not, a task keeps its place in the curve.
+    final own = knot == Knot.ahead || knot == Knot.done ? seed : null;
+    LooseThread(
+      _Hang(seed).guides(
+        y0,
+        y1,
+        enter: y0 > 0 || above != Strand.ahead
+            ? _Hang.straight
+            : _Hang.join(before, own),
+        leave: y1 < size.height || below != Strand.ahead
+            ? _Hang.straight
+            : _Hang.join(own, after),
+        through: knot == Knot.time ? row.knotY : null,
+        loopY: loopY,
+        open: 1 - tied,
+      ),
+    ).paint(canvas, c.loose, _ground);
+  }
+
+  /// A few turns of thread around itself.
+  void _tie(Canvas canvas, Offset at) {
+    if (tied == 0) return;
+    final turn = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3
+      ..color = _ground;
+    canvas
+      ..save()
+      ..translate(at.dx, at.dy)
+      ..rotate(-.42)
+      ..scale(tied)
+      ..drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset.zero, width: 13, height: 10.8),
+          const Radius.circular(5.2),
+        ),
+        Paint()..color = c.thread,
+      );
+    for (final x in const [-2.2, 2.0]) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(x, -5.6)
+          ..quadraticBezierTo(x + 3, 0, x, 5.6),
+        turn,
+      );
+    }
+    canvas.restore();
+  }
+
+  void _ball(Canvas canvas, Offset at) {
+    if (tied == 0) return;
+    const r = 12.5;
+    canvas
+      ..save()
+      ..translate(at.dx, at.dy)
+      ..rotate(-4 * (1 - tied))
+      ..scale(tied)
+      ..drawCircle(Offset.zero, r, Paint()..color = _ground);
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.7
+      ..strokeCap = StrokeCap.round
+      ..color = c.loose;
+    final wraps = Path()
+      ..addOval(Rect.fromCircle(center: Offset.zero, radius: r))
+      ..moveTo(.1 * r, -.97 * r)
+      ..quadraticBezierTo(.72 * r, -.42 * r, .72 * r, .66 * r)
+      ..moveTo(.52 * r, -.84 * r)
+      ..quadraticBezierTo(.98 * r, -.3 * r, .98 * r, .12 * r);
+    for (final (x, y) in const [(0.0, -.41), (0.0, -.04), (.16, .34)]) {
+      wraps
+        ..moveTo((x - .93) * r, (y - .12) * r)
+        ..quadraticBezierTo(
+          .05 * r,
+          (y - .42) * r,
+          (.66 - 2.1 * x) * r,
+          (y * .83 + .42) * r,
+        );
+    }
+    canvas
+      ..drawPath(wraps, line)
+      ..restore();
+  }
+
+  void _segment(Canvas canvas, Size size, Strand s, double y0, double y1) {
+    switch (s) {
+      case Strand.none:
+        return;
+      case Strand.done:
+        canvas.drawRect(
+          Rect.fromLTRB(threadX - thin / 2, y0, threadX + thin / 2, y1),
+          Paint()..color = c.thread,
+        );
+      case Strand.ahead:
+        _loose(canvas, size, y0, y1);
+      case Strand.now:
+        final taper = math.min(40.0, (y1 - y0) / 3);
+        const a = thin / 2, b = thick / 2;
+        canvas.drawPath(
+          Path()
+            ..moveTo(threadX - a, y0)
+            ..cubicTo(
+              threadX - a,
+              y0 + taper / 2,
+              threadX - b,
+              y0 + taper / 2,
+              threadX - b,
+              y0 + taper,
+            )
+            ..lineTo(threadX - b, y1 - taper)
+            ..cubicTo(
+              threadX - b,
+              y1 - taper / 2,
+              threadX - a,
+              y1 - taper / 2,
+              threadX - a,
+              y1,
+            )
+            ..lineTo(threadX + a, y1)
+            ..cubicTo(
+              threadX + a,
+              y1 - taper / 2,
+              threadX + b,
+              y1 - taper / 2,
+              threadX + b,
+              y1 - taper,
+            )
+            ..lineTo(threadX + b, y0 + taper)
+            ..cubicTo(
+              threadX + b,
+              y0 + taper / 2,
+              threadX + a,
+              y0 + taper / 2,
+              threadX + a,
+              y0,
+            )
+            ..close(),
+          Paint()..color = c.thread,
+        );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RowPainter o) =>
+      o.c != c ||
+      o.tied != tied ||
+      o.row.above != row.above ||
+      o.row.below != row.below ||
+      o.row.knot != row.knot ||
+      o.row.knotY != row.knotY ||
+      o.row.from != row.from ||
+      o.row.seed != row.seed ||
+      o.row.before != row.before ||
+      o.row.after != row.after ||
+      o.row.onSheet != row.onSheet;
+}

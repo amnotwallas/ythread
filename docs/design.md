@@ -8,17 +8,24 @@
 
 ## The thread
 
-One line sits at a fixed position on the left and its form carries the state:
+The thread is the path of the snail. Behind it is the trail it left, which is what you have done; ahead is loose thread it has not reached. It runs down the left of every screen and its form carries the state, with the same meaning everywhere:
 
 | Form | Meaning |
 | --- | --- |
-| Solid | Done, or planned for today |
-| Thick | The step you are on |
-| Dotted | Still ahead |
+| Taut | Done |
+| Snail, or its shell in a list | Where you are |
+| Thick | The step you are on, on screens without the snail |
+| Loose, with a loop | Still ahead |
+| Knot | A task or step that is done: its loop pulled tight |
 | Clock | Something today that has an hour |
+| Ball | Tasks without a date, wound up out of the way |
 | Branch, in amber | A captured thought |
 | Slack loop | The time you were away |
 | Tangle with one strand pulled free | Overwhelmed mode |
+
+- No two loops are alike, but a task always keeps its own. The shape means nothing by itself.
+- Only overwhelmed mode shows a tangle. Everywhere else the thread can be followed at a glance, so that opening the app never looks like a problem.
+- It moves only in answer to something: a loop tightens, the ball unwinds, the snail walks on.
 
 The line needs care in right-to-left layouts and very long lists. Home-screen widgets are too small for it, so they show only the step and its actions.
 
@@ -30,10 +37,22 @@ Today answers one question: what do I do now? It shows the step, its note, a way
 
 - "2 of 4" replaces the list of steps. Tapping it opens the list, where any step can be marked or unmarked.
 - "I'm stuck" is the only way out. It offers smaller steps, or switching to an easier task.
-- The snail says whether the task is paused or running: asleep in its shell, or looking out.
-- It answers a touch, once and slowly. Asleep, it looks around and goes back to sleep; awake, it draws into its shell and comes out again. It nods when a step is done. It never moves by itself, starts nothing and rewards nothing, and it keeps still with reduced motion.
+- The snail stands on the thread, as far along as the steps that are done. The stretch is the same for any number of steps, so a long task moves it a little at a time.
+- When a step is done it walks on, slowly, and its trail grows. The next step shows at once; nobody has to wait for it. It goes back only when a step is undone or added, never for being late.
+- Paused, it sleeps in its shell, right where you left it. Running, it looks out.
+- It answers a touch, once. Asleep, it looks around and goes back to sleep; awake, it draws into its shell and comes out again. It starts nothing and rewards nothing, and with reduced motion it changes place without moving.
+- It keeps the same ground whatever the step says. On short screens, or with large text, Today scrolls and the main action stays in view.
 - A finished task leaves one suggestion, not a list.
 - "Step done" takes the place of Resume, so a tap right after another is ignored, and a finished step can be undone.
+
+## Agenda
+
+One list, in three parts: Today, Upcoming and Someday.
+
+- A row says what and when, nothing else. How often it repeats and whether it is important are in its sheet.
+- Tapping a row opens the task, where it can be started, marked as done or moved. Nothing is marked by a tap on the list. The task in progress leads to Today.
+- A task that starts goes to the front of Today, after what was finished, so the list keeps the order of the path.
+- Someday stays wound up until it is opened.
 
 ## The bottom piece
 

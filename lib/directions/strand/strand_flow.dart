@@ -10,6 +10,7 @@ import '../../prototype/strings.dart';
 import 'strand_opening.dart';
 import 'strand_shell.dart';
 import 'strand_style.dart';
+import 'strand_thread.dart';
 
 enum StrandOpen { none, capture, unstuck }
 
@@ -416,6 +417,44 @@ class _ForkPainter extends CustomPainter {
   bool shouldRepaint(_ForkPainter o) => o.c != c;
 }
 
+/// One choice in a sheet. It closes the sheet and hands [choice] back.
+class StrandSheetRow extends StatelessWidget {
+  const StrandSheetRow(
+    this.text,
+    this.choice, {
+    super.key,
+    this.action = false,
+  });
+  final String text;
+  final VoidCallback choice;
+
+  /// Something to do, rather than one of several answers.
+  final bool action;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StrandColors.of(context);
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: () => Navigator.of(context).pop(choice),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(28, 16, 28, 16),
+          child: Text(
+            context.tr(text),
+            style: strandType(
+              18,
+              weight: action ? 620 : 520,
+              height: 1.35,
+              color: action ? c.thread : c.ink,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Something smaller to do, or another task altogether.
 Future<void> showStrandUnstuck(BuildContext context) async {
   final choice = await strandSheet<VoidCallback>(
@@ -433,21 +472,6 @@ class _UnstuckSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = StrandColors.of(context);
     final s = SampleScope.of(context);
-    Widget row(String text, VoidCallback choice, {bool step = true}) => InkWell(
-      onTap: () => Navigator.of(context).pop(choice),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(28, 16, 28, 16),
-        child: Text(
-          context.tr(text),
-          style: strandType(
-            18,
-            weight: step ? 520 : 620,
-            height: 1.35,
-            color: step ? c.ink : c.thread,
-          ),
-        ),
-      ),
-    );
     return SingleChildScrollView(
       padding: EdgeInsets.only(
         top: 24,
@@ -467,10 +491,10 @@ class _UnstuckSheet extends StatelessWidget {
             ),
           ),
           for (final step in s.current.smaller)
-            row(step, () => s.update(() => s.smallerStep = step)),
+            StrandSheetRow(step, () => s.update(() => s.smallerStep = step)),
           if (s.pick != null) ...[
             Divider(height: 17, indent: 28, endIndent: 28, color: c.rule),
-            row('Switch to an easier task', change, step: false),
+            StrandSheetRow('Switch to an easier task', change, action: true),
           ],
         ],
       ),

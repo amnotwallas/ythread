@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import '../../prototype/motion.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
+import 'strand_agenda.dart';
 import 'strand_dock.dart';
 import 'strand_icons.dart';
 import 'strand_settings.dart';
 import 'strand_style.dart';
+import 'strand_thread.dart';
 import 'strand_today.dart';
-import 'strand_today_snail.dart';
 
 class StrandShell extends StatefulWidget {
   const StrandShell({super.key, this.tab = 0});
@@ -20,30 +21,23 @@ class StrandShell extends StatefulWidget {
 
 class _StrandShellState extends State<StrandShell> {
   late int tab = widget.tab;
-  final touch = SnailTouch();
 
   void _go(int to) => setState(() => tab = to);
-
-  @override
-  void dispose() {
-    touch.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true,
       resizeToAvoidBottomInset: false,
-      bottomNavigationBar: StrandDock(index: tab, onSelect: _go, touch: touch),
+      bottomNavigationBar: StrandDock(index: tab, onSelect: _go),
       body: AnimatedSwitcher(
         duration: motion(context, Motion.swap),
         switchInCurve: Motion.ease,
         child: KeyedSubtree(
           key: ValueKey(tab),
           child: switch (tab) {
-            0 => StrandToday(openAgenda: () => _go(1), onSnail: touch.call),
-            1 => _Agenda(openToday: () => _go(0)),
+            0 => StrandToday(openAgenda: () => _go(1)),
+            1 => StrandAgenda(openToday: () => _go(0)),
             _ => const _Inbox(),
           },
         ),
@@ -81,121 +75,6 @@ class StrandHeader extends StatelessWidget {
       ],
     ),
   );
-}
-
-class _Agenda extends StatelessWidget {
-  const _Agenda({required this.openToday});
-  final VoidCallback openToday;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = StrandColors.of(context);
-    final s = SampleScope.of(context);
-
-    Widget heading(String text, Strand strand) => OnThread(
-      above: strand,
-      below: strand,
-      padding: const EdgeInsets.fromLTRB(hang, 24, edge, 6),
-      child: Semantics(
-        header: true,
-        child: Text(context.tr(text), style: strandType(22, weight: 640)),
-      ),
-    );
-
-    Widget row(AgendaItem item, Strand strand) {
-      final active = item == s.current && !item.done;
-      final progress = active && item.steps.length > 1
-          ? context.tr('Step {0} of {1}', [
-              s.currentIndex + 1,
-              item.steps.length,
-            ])
-          : null;
-      final parts = [
-        ?progress,
-        for (final p in [item.when, item.detail])
-          if (p != null) context.tr(p),
-        if (item.important) context.tr('Important'),
-      ];
-      final meta = [
-        for (final (i, p) in parts.indexed) i == 0 ? p : p.toLowerCase(),
-      ].join(', ');
-      final line = active || item.done ? Strand.done : strand;
-      return Semantics(
-        checked: item.done,
-        child: InkWell(
-          onTap: () => active
-              ? openToday()
-              : item == s.current
-              ? s.toggle(item.steps.last)
-              : s.update(() => item.done = !item.done),
-          child: OnThread(
-            above: line,
-            below: line,
-            knot: active || item.done ? Knot.done : Knot.ahead,
-            knotY: 24,
-            padding: const EdgeInsets.fromLTRB(hang, 11, edge, 11),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.tr(item.title),
-                  style:
-                      strandType(
-                        18,
-                        weight: active ? 640 : 480,
-                        height: 1.35,
-                        color: item.done ? c.quiet : c.ink,
-                      ).copyWith(
-                        decoration: item.done
-                            ? TextDecoration.lineThrough
-                            : null,
-                      ),
-                ),
-                if (meta.isNotEmpty)
-                  Text(
-                    meta,
-                    style: strandType(
-                      15,
-                      weight: item.important ? 600 : 420,
-                      color: active
-                          ? c.thread
-                          : item.important
-                          ? c.ink
-                          : c.quiet,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    List<Widget> section(String title, AgendaSection which, Strand strand) => [
-      heading(title, strand),
-      for (final item in s.agenda.where((a) => a.section == which))
-        row(item, strand),
-    ];
-
-    return Column(
-      children: [
-        const StrandHeader('Agenda'),
-        Expanded(
-          child: ListView(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.paddingOf(context).bottom + 12,
-            ),
-            children: [
-              ...section('Today', AgendaSection.today, Strand.done),
-              ...section('Upcoming', AgendaSection.upcoming, Strand.ahead),
-              // Someday is loose on purpose: no line ties it to a date.
-              ...section('Someday', AgendaSection.someday, Strand.none),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class _Inbox extends StatefulWidget {

@@ -1,14 +1,10 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../prototype/motion.dart';
 import '../../prototype/platform.dart';
 
-/// Direction A. The thread is the interface: a single line at a fixed x runs
-/// through every screen. Solid is done, thick is now, dotted is ahead, and a
-/// thought is a branch.
+/// Colors, type and buttons. The thread itself is in strand_thread.dart.
 class StrandColors {
   const StrandColors._({
     required this.ground,
@@ -17,6 +13,7 @@ class StrandColors {
     required this.quiet,
     required this.rule,
     required this.thread,
+    required this.loose,
     required this.onThread,
     required this.branch,
     required this.wash,
@@ -26,6 +23,9 @@ class StrandColors {
   final Color ground, raised, ink, quiet, rule;
   final Color thread, onThread, branch, wash, branchWash;
 
+  /// Thread that is still ahead. For lines only, never for text.
+  final Color loose;
+
   static const light = StrandColors._(
     ground: Color(0xFFF3F6F4),
     raised: Color(0xFFFFFFFF),
@@ -33,6 +33,7 @@ class StrandColors {
     quiet: Color(0xFF55635C),
     rule: Color(0xFFD5DDD8),
     thread: Color(0xFF1C6A4A),
+    loose: Color(0xFF5B8C74),
     onThread: Color(0xFFFFFFFF),
     branch: Color(0xFF9A5312),
     wash: Color(0xFFDFEAE3),
@@ -46,6 +47,7 @@ class StrandColors {
     quiet: Color(0xFF9BABA2),
     rule: Color(0xFF29342E),
     thread: Color(0xFF79C79F),
+    loose: Color(0xFF5F9A7E),
     onThread: Color(0xFF07150E),
     branch: Color(0xFFE2A465),
     wash: Color(0xFF1D2B24),
@@ -126,201 +128,6 @@ class StrandTheme extends StatelessWidget {
 Future<void> strandPush(BuildContext context, Widget screen) => Navigator.of(
   context,
 ).push(MaterialPageRoute<void>(builder: (_) => StrandTheme(child: screen)));
-
-enum Strand { none, done, now, ahead }
-
-enum Knot { none, done, ahead, time, branch }
-
-/// Paints one row's worth of thread behind [child]. Rows are stacked without
-/// gaps so the segments join into a single line.
-class OnThread extends StatelessWidget {
-  const OnThread({
-    super.key,
-    required this.child,
-    this.above = Strand.done,
-    this.below = Strand.done,
-    this.knot = Knot.none,
-    this.knotY = 0,
-    this.from = 0,
-    this.padding = const EdgeInsets.fromLTRB(hang, 0, edge, 0),
-  });
-
-  final Widget child;
-  final Strand above, below;
-  final Knot knot;
-  final double knotY;
-
-  /// Where the thread begins, for rows that sit under the status bar.
-  final double from;
-  final EdgeInsets padding;
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: _RowPainter(
-      StrandColors.of(context),
-      above,
-      below,
-      knot,
-      knotY,
-      from,
-    ),
-    child: Padding(padding: padding, child: child),
-  );
-}
-
-class _RowPainter extends CustomPainter {
-  _RowPainter(this.c, this.above, this.below, this.knot, this.knotY, this.from);
-  final StrandColors c;
-  final Strand above, below;
-  final Knot knot;
-  final double knotY;
-  final double from;
-
-  static const thin = 2.5;
-  static const thick = 8.0;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final split = knot == Knot.none ? from : knotY;
-    if (from > 0) {
-      canvas.drawCircle(
-        Offset(threadX, from),
-        thin / 2,
-        Paint()..color = c.thread,
-      );
-    }
-    if (split > from) _segment(canvas, above, from, split);
-    _segment(canvas, below, split, size.height);
-    final at = Offset(threadX, knotY);
-    switch (knot) {
-      case Knot.none:
-        break;
-      case Knot.done:
-        canvas.drawCircle(at, 6, Paint()..color = c.thread);
-      case Knot.ahead:
-        canvas.drawCircle(at, 6.5, Paint()..color = c.ground);
-        canvas.drawCircle(
-          at,
-          5.5,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..color = c.quiet,
-        );
-      case Knot.time:
-        final hands = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.2
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..color = c.ink;
-        canvas
-          ..drawCircle(at, 10, Paint()..color = c.ground)
-          ..drawCircle(at, 9, hands)
-          ..drawPath(
-            Path()
-              ..moveTo(at.dx, at.dy - 4.5)
-              ..lineTo(at.dx, at.dy)
-              ..lineTo(at.dx + 3, at.dy + 2),
-            hands,
-          );
-      case Knot.branch:
-        // Leaves the thread above and reaches the row's own knot.
-        canvas.drawPath(
-          Path()
-            ..moveTo(threadX, knotY - 24)
-            ..cubicTo(
-              threadX,
-              knotY - 8,
-              threadX + 6,
-              knotY,
-              threadX + 22,
-              knotY,
-            ),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = thin
-            ..strokeCap = StrokeCap.round
-            ..color = c.branch,
-        );
-        canvas.drawCircle(
-          Offset(threadX + 22, knotY),
-          5,
-          Paint()..color = c.branch,
-        );
-    }
-  }
-
-  void _segment(Canvas canvas, Strand s, double y0, double y1) {
-    switch (s) {
-      case Strand.none:
-        return;
-      case Strand.done:
-        canvas.drawRect(
-          Rect.fromLTRB(threadX - thin / 2, y0, threadX + thin / 2, y1),
-          Paint()..color = c.thread,
-        );
-      case Strand.ahead:
-        final p = Paint()..color = c.quiet.withValues(alpha: .7);
-        for (var y = y0 + 4; y < y1; y += 8) {
-          canvas.drawCircle(Offset(threadX, y), 1.4, p);
-        }
-      case Strand.now:
-        final taper = math.min(40.0, (y1 - y0) / 3);
-        const a = thin / 2, b = thick / 2;
-        canvas.drawPath(
-          Path()
-            ..moveTo(threadX - a, y0)
-            ..cubicTo(
-              threadX - a,
-              y0 + taper / 2,
-              threadX - b,
-              y0 + taper / 2,
-              threadX - b,
-              y0 + taper,
-            )
-            ..lineTo(threadX - b, y1 - taper)
-            ..cubicTo(
-              threadX - b,
-              y1 - taper / 2,
-              threadX - a,
-              y1 - taper / 2,
-              threadX - a,
-              y1,
-            )
-            ..lineTo(threadX + a, y1)
-            ..cubicTo(
-              threadX + a,
-              y1 - taper / 2,
-              threadX + b,
-              y1 - taper / 2,
-              threadX + b,
-              y1 - taper,
-            )
-            ..lineTo(threadX + b, y0 + taper)
-            ..cubicTo(
-              threadX + b,
-              y0 + taper / 2,
-              threadX + a,
-              y0 + taper / 2,
-              threadX + a,
-              y0,
-            )
-            ..close(),
-          Paint()..color = c.thread,
-        );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RowPainter o) =>
-      o.c != c ||
-      o.above != above ||
-      o.below != below ||
-      o.knot != knot ||
-      o.knotY != knotY ||
-      o.from != from;
-}
 
 /// The one prominent action on a screen.
 class StrandButton extends StatelessWidget {

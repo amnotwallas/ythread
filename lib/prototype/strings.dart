@@ -74,7 +74,7 @@ const _es = {
   '{0}, {1} of {2}': '{0}, {1} de {2}',
   'Resume': 'Retomar',
   'Capture a thought': 'Apartar una idea',
-  'Upcoming': 'Próximamente',
+  'Upcoming': 'Después',
   'Someday': 'Algún día',
   'Important': 'Importante',
 
@@ -120,6 +120,13 @@ const _es = {
       'Deja lo demás donde está. Solo esto:',
   'Start with this': 'Empezar con esto',
   'Show me a different one': 'Muéstrame otra',
+
+  // Agenda
+  'Already done': 'Ya está hecha',
+  'Mark as not done': 'Marcar como pendiente',
+  'Move to today': 'Mover a hoy',
+  'Move to tomorrow': 'Mover a mañana',
+  'Leave for someday': 'Dejar para algún día',
 
   // Settings
   'Look': 'Apariencia',

@@ -10,22 +10,15 @@ import '../../prototype/strings.dart';
 import 'strand_flow.dart';
 import 'strand_icons.dart';
 import 'strand_style.dart';
-import 'strand_today_snail.dart';
 
 /// The one piece at the bottom of the app: the step you are on, the three
 /// places, and a way to set a thought aside. Each keeps its position, so the
 /// hand learns it once.
 class StrandDock extends StatelessWidget {
-  const StrandDock({
-    super.key,
-    required this.index,
-    required this.onSelect,
-    required this.touch,
-  });
+  const StrandDock({super.key, required this.index, required this.onSelect});
 
   final int index;
   final ValueChanged<int> onSelect;
-  final SnailTouch touch;
 
   /// Room over the piece, where lists fade out.
   static const above = 14.0;
@@ -77,64 +70,44 @@ class StrandDock extends StatelessWidget {
             heightFactor: 1,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: maxWidth),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: c.raised,
-                      borderRadius: BorderRadius.circular(_outer),
-                      border: Border.all(color: c.rule),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x1A15201B),
-                          blurRadius: 24,
-                          offset: Offset(0, 8),
-                        ),
-                      ],
+              child: Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: c.raised,
+                  borderRadius: BorderRadius.circular(_outer),
+                  border: Border.all(color: c.rule),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x1A15201B),
+                      blurRadius: 24,
+                      offset: Offset(0, 8),
                     ),
-                    padding: const EdgeInsets.all(_pad),
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
+                  ],
+                ),
+                padding: const EdgeInsets.all(_pad),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _Action(index: index, onSelect: onSelect),
+                      const SizedBox(height: _pad),
+                      Row(
                         children: [
-                          _Action(index: index, onSelect: onSelect),
-                          const SizedBox(height: _pad),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _Places(
-                                  index: index,
-                                  onSelect: onSelect,
-                                  waiting: s.captures.length,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              const _CaptureButton(),
-                            ],
+                          Expanded(
+                            child: _Places(
+                              index: index,
+                              onSelect: onSelect,
+                              waiting: s.captures.length,
+                            ),
                           ),
+                          const SizedBox(width: 6),
+                          const _CaptureButton(),
                         ],
                       ),
-                    ),
+                    ],
                   ),
-                  Positioned(
-                    right: TodaySnail.right,
-                    top: -TodaySnail.height,
-                    child: IgnorePointer(
-                      child: AnimatedOpacity(
-                        opacity: index == 0 ? 1 : 0,
-                        duration: motion(context, Motion.swap),
-                        child: TodaySnail(
-                          awake: s.running,
-                          step: s.undo,
-                          touch: touch,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

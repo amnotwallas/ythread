@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ythread/app.dart';
-import 'package:ythread/directions/strand/strand_opening.dart';
+import 'package:ythread/directions/strand/strand_snail_path.dart';
 import 'package:ythread/directions/strand/strand_style.dart';
-import 'package:ythread/directions/strand/strand_today_snail.dart';
 import 'package:ythread/prototype/review_home.dart';
 import 'package:ythread/prototype/strings.dart';
 
@@ -359,18 +358,17 @@ void main() {
   });
 
   group('the snail on Today', () {
-    final snail = find.byType(TodaySnail);
-    SnailPose pose(WidgetTester t) =>
-        (t
-                    .widget<CustomPaint>(
-                      find.descendant(
-                        of: snail,
-                        matching: find.byType(CustomPaint),
-                      ),
-                    )
-                    .painter!
-                as SnailPainter)
-            .p;
+    final path = find.byType(SnailPath);
+    SnailPathPainter painter(WidgetTester t) =>
+        t
+                .widget<CustomPaint>(
+                  find.descendant(of: path, matching: find.byType(CustomPaint)),
+                )
+                .painter!
+            as SnailPathPainter;
+    SnailMood pose(WidgetTester t) => painter(t).mood;
+    Rect snail(WidgetTester t) =>
+        painter(t).snail(t.getSize(path)).shift(t.getTopLeft(path));
     Future<void> after(WidgetTester t, int ms) async {
       await t.pump();
       await t.pump(Duration(milliseconds: ms));
@@ -380,12 +378,12 @@ void main() {
       for (final size in [const Size(412, 915), const Size(800, 1200)]) {
         await _open(t, '/today', size: size);
         expect(pose(t).head, 0);
-        await t.tapAt(t.getCenter(snail));
+        await t.tapAt(snail(t).center);
         await after(t, 1300);
         expect(pose(t).head, closeTo(.4, .01), reason: '$size');
         expect(pose(t).tilt, lessThan(-.2));
         // A second tap neither restarts nor hurries it.
-        await t.tapAt(t.getCenter(snail));
+        await t.tapAt(snail(t).center);
         await after(t, 1000);
         expect(pose(t).tilt, greaterThan(.2));
         await t.pumpAndSettle();
@@ -395,19 +393,27 @@ void main() {
       }
     });
 
-    testWidgets('hides when touched awake, and nods at a step', (t) async {
+    testWidgets('hides when touched awake, and nods at a smaller step', (
+      t,
+    ) async {
       await _open(t, '/today');
       await t.tap(find.text('Resume'));
       await t.pumpAndSettle();
       expect(pose(t).grow, 1);
-      await t.tapAt(t.getCenter(snail));
+      await t.tapAt(snail(t).center);
       await after(t, 900);
       expect(pose(t).grow, 0);
       await t.pumpAndSettle();
       expect(pose(t).grow, 1);
+      await t.tap(find.text('I’m stuck'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Stand up and walk to the shelf'));
+      await t.pumpAndSettle();
+      final before = snail(t);
       await t.tap(find.text('Step done'));
       await after(t, 620);
       expect(pose(t).tilt, closeTo(-.27, .01));
+      expect(snail(t), before);
       await t.pumpAndSettle();
       expect(pose(t).tilt, 0);
       await after(t, 6000);
@@ -415,7 +421,7 @@ void main() {
 
     testWidgets('leaves a gesture when a button is pressed', (t) async {
       await _open(t, '/today');
-      await t.tapAt(t.getCenter(snail));
+      await t.tapAt(snail(t).center);
       await after(t, 1300);
       final before = pose(t);
       await t.tap(find.text('Resume'));
@@ -429,26 +435,163 @@ void main() {
       expect(pose(t).tilt, 0);
     });
 
+    testWidgets('moves on with each step, and back when undone', (t) async {
+      await _open(t, '/today');
+      await t.tap(find.text('Resume'));
+      await t.pumpAndSettle();
+      final start = snail(t);
+      await t.tap(find.text('Step done'));
+      await after(t, 1500);
+      // The front leads and the shell follows.
+      expect(painter(t).place.front, greaterThan(painter(t).place.shell));
+      expect(snail(t).left, greaterThan(start.left));
+      await t.pump(const Duration(seconds: 4));
+      expect(painter(t).place.front, .5);
+      expect(painter(t).place.shell, .5);
+      // The ground stays where it was, whatever the next step says.
+      expect(snail(t).bottom, start.bottom);
+      await t.tap(find.text('Undo'));
+      await t.pumpAndSettle();
+      expect(snail(t), start);
+    });
+
+    testWidgets('reaches the end before it rests, and starts again', (t) async {
+      await _open(t, '/today');
+      await t.tap(find.text('Resume'));
+      await t.pumpAndSettle();
+      final ground = snail(t).bottom;
+      for (var i = 0; i < 3; i++) {
+        await t.tap(find.text('Step done'));
+        await after(t, i == 2 ? 2800 : 5000);
+      }
+      expect(pose(t).grow, 1);
+      await t.pumpAndSettle();
+      expect(pose(t).grow, 0);
+      expect(painter(t).place.front, 1);
+      expect(snail(t).bottom, ground);
+      await t.tap(find.text('Start'));
+      await t.pumpAndSettle();
+      expect(painter(t).place.front, 0);
+      expect(pose(t).grow, 1);
+    });
+
     testWidgets('stays still with reduced motion', (t) async {
       t.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);
       await _open(t, '/today');
-      await t.tapAt(t.getCenter(snail));
+      await t.tapAt(snail(t).center);
       await after(t, 1300);
       expect(pose(t).head, 0);
       await t.tap(find.text('Resume'));
       await t.pump();
       expect(pose(t).grow, 1);
       await after(t, 1000);
+      await t.tap(find.text('Step done'));
+      await t.pump();
+      expect(painter(t).place.shell, .5);
+      await after(t, 6000);
     });
+  });
+
+  testWidgets('a task in Agenda opens before anything happens to it', (
+    t,
+  ) async {
+    await _open(t, '/agenda');
+    const plants = 'Water the balcony plants';
+    bool struck() =>
+        t.widget<Text>(find.text(plants)).style!.decoration ==
+        TextDecoration.lineThrough;
+    await t.tap(find.text(plants));
+    await t.pumpAndSettle();
+    expect(find.text('Every 3 days'), findsOneWidget);
+    await t.tap(find.text('Already done'));
+    await t.pumpAndSettle();
+    expect(struck(), isTrue);
+    await t.tap(find.text(plants));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Mark as not done'));
+    await t.pumpAndSettle();
+    expect(struck(), isFalse);
+
+    // Without a date it is wound up with the rest.
+    await t.tap(find.text(plants));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Leave for someday'));
+    await t.pumpAndSettle();
+    expect(find.text(plants), findsNothing);
+    await t.tap(find.text('Someday'));
+    await t.pumpAndSettle();
+    expect(find.text(plants), findsOneWidget);
+    await t.tap(find.text('Someday'));
+    await t.pumpAndSettle();
+    expect(find.text(plants), findsNothing);
+  });
+
+  testWidgets('starting a task in Agenda leads to Today and puts it first', (
+    t,
+  ) async {
+    await _open(t, '/agenda');
+    await t.tap(find.text('Pay rent'));
+    await t.pumpAndSettle();
+    expect(find.text('Fri 1 Jan, every month, important'), findsOneWidget);
+    await t.tap(find.text('Start'));
+    await t.pumpAndSettle();
+    expect(find.text('Pay rent'), findsOneWidget);
+    expect(find.text('Step done'), findsOneWidget);
+    await t.tap(find.text('Agenda'));
+    await t.pumpAndSettle();
+    final rows = [
+      for (final title in ['Pay rent', 'Renew passport'])
+        t.getTopLeft(find.text(title).hitTestable().first).dy,
+    ];
+    expect(rows.first, lessThan(rows.last));
+  });
+
+  testWidgets('the sheet of a task fits small and enlarged-text screens', (
+    t,
+  ) async {
+    for (final language in ['en', 'es']) {
+      for (final (size, text) in [
+        (const Size(360, 640), 1.0),
+        (const Size(360, 740), 1.6),
+      ]) {
+        await _open(t, '/agenda', size: size, text: text, language: language);
+        final es = language == 'es';
+        final someday = find.text(es ? 'Algún día' : 'Someday');
+        await t.scrollUntilVisible(someday, 200);
+        await t.pumpAndSettle();
+        await t.drag(find.byType(ListView), const Offset(0, -2000));
+        await t.pumpAndSettle();
+        await t.tap(someday);
+        await t.pumpAndSettle();
+        await t.scrollUntilVisible(
+          find.text(es ? 'Pagar la renta' : 'Pay rent').hitTestable(),
+          -100,
+        );
+        await t.pumpAndSettle();
+        await t.tap(find.text(es ? 'Pagar la renta' : 'Pay rent'));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull, reason: '$size x$text $language');
+        expect(
+          find.text(es ? 'Ya está hecha' : 'Already done'),
+          findsOneWidget,
+        );
+        await t.pumpWidget(const SizedBox());
+      }
+    }
+    expect(missingStrings, isEmpty);
   });
 
   testWidgets('the last row of a list can be scrolled clear of the piece', (
     t,
   ) async {
     await _open(t, '/agenda', size: const Size(360, 640));
-    await t.drag(find.byType(ListView), const Offset(0, -2000));
-    await t.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      await t.drag(find.byType(ListView), const Offset(0, -2000));
+      await t.pumpAndSettle();
+      if (i == 0) await t.tap(find.text('Someday'));
+      await t.pumpAndSettle();
+    }
     expect(find.text('Fix the squeaky door').hitTestable(), findsOneWidget);
   });
 
@@ -548,5 +691,10 @@ void main() {
           e.key: _contrast(e.value.$1, e.value.$2).toStringAsFixed(2),
     };
     expect(low, isEmpty);
+    // A line, not text.
+    for (final c in [StrandColors.light, StrandColors.dark]) {
+      expect(_contrast(c.loose, c.ground), greaterThan(3));
+      expect(_contrast(c.loose, c.raised), greaterThan(3));
+    }
   });
 }

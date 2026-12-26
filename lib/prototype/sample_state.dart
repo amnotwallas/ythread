@@ -29,8 +29,8 @@ class AgendaItem {
   }) : steps = steps ?? [SampleStep(title)];
 
   final String title;
-  final AgendaSection section;
-  final String? when;
+  AgendaSection section;
+  String? when;
   final String? detail;
   final bool important;
   final String note;
@@ -179,7 +179,14 @@ class SampleState extends ChangeNotifier {
   void pause() => update(() => running = false);
 
   void begin(AgendaItem item) => update(() {
-    current = item;
+    if (item != current) {
+      // The thread shows the order things were done in, so what starts now
+      // goes right after what was finished.
+      agenda.remove(item);
+      agenda.insert(agenda.indexOf(current) + (current.done ? 1 : 0), item);
+      item.section = AgendaSection.today;
+      current = item;
+    }
     smallerStep = null;
     undo = null;
     nextIndex = 0;
@@ -210,6 +217,23 @@ class SampleState extends ChangeNotifier {
     _settle();
   });
 
+  void setDone(AgendaItem item, bool done) {
+    // The task in progress is done when its steps are.
+    if (item == current) return toggle(item.steps.last);
+    update(() {
+      item.done = done;
+      if (!done && item.steps.every((s) => s.done)) {
+        item.steps.last.done = false;
+      }
+    });
+  }
+
+  void move(AgendaItem item, AgendaSection to, {String? when}) => update(
+    () => item
+      ..section = to
+      ..when = when,
+  );
+
   void addStep(String text) => update(() {
     steps.add(SampleStep(text));
     _settle();
@@ -227,7 +251,8 @@ class SampleState extends ChangeNotifier {
       AgendaSection.today,
       steps: [SampleStep(step)],
     );
-    begin(agenda[0]);
+    current = agenda[0];
+    begin(current);
   }
 
   void capture(String text) => update(() {
