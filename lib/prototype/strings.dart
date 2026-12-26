@@ -39,6 +39,7 @@ const _es = {
       'Si cierras la app, tu paso te espera donde lo dejaste.',
   'Page {0} of {1}': 'Página {0} de {1}',
   'Continue': 'Continuar',
+  'Swipe to see more': 'Desliza para ver más',
   'Skip': 'Omitir',
   'Take my first step': 'Dar mi primer paso',
   'Open the document': 'Abrir el documento',

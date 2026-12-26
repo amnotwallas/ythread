@@ -60,6 +60,12 @@ class _StrandWelcomeState extends State<StrandWelcome>
     duration: const Duration(milliseconds: 1300),
     value: widget.firstStep ? 1 : 0,
   );
+
+  /// Waits before showing that the pages move sideways.
+  late final _pause = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
   late final _pager = PageController(initialPage: widget.page ?? 0);
   late final _all = Listenable.merge([_open, _drop, _close, _pager]);
   late int _page = widget.page ?? 0;
@@ -83,7 +89,35 @@ class _StrandWelcomeState extends State<StrandWelcome>
   Future<void> _begin() async {
     await afterLaunch();
     if (!mounted) return;
-    reduceMotion(context) ? _open.value = 1 : unawaited(_open.forward());
+    if (reduceMotion(context)) {
+      _open.value = 1;
+      return;
+    }
+    _open.addStatusListener((status) {
+      if (status.isCompleted) _nudge();
+    });
+    unawaited(_open.forward());
+  }
+
+  /// Once, and only if nobody has moved yet, the page leans towards the next
+  /// one and comes back.
+  Future<void> _nudge() async {
+    await _pause.forward().orCancel.catchError((_) {});
+    bool resting() =>
+        mounted && !_writing && !_pager.position.isScrollingNotifier.value;
+    if (!resting() || _pager.offset != 0) return;
+    final lean = _pager.position.viewportDimension * .16;
+    await _pager.animateTo(
+      lean,
+      duration: Motion.resize,
+      curve: Curves.easeOutCubic,
+    );
+    if (!resting() || (_pager.offset - lean).abs() > 1) return;
+    await _pager.animateTo(
+      0,
+      duration: const Duration(milliseconds: 600),
+      curve: travel,
+    );
   }
 
   /// Nobody has to sit through the opening: a tap goes to the first page.
@@ -132,6 +166,7 @@ class _StrandWelcomeState extends State<StrandWelcome>
   @override
   void dispose() {
     _open.dispose();
+    _pause.dispose();
     _drop.dispose();
     _close.dispose();
     _pager.dispose();
@@ -267,6 +302,7 @@ class _StrandWelcomeState extends State<StrandWelcome>
               onTap: _hurry,
             ),
           ),
+        if (!_writing) ..._systemEdges(context, s),
         _card(context, s, formTop, close, p),
         if (chrome > 0)
           Opacity(
@@ -293,6 +329,7 @@ class _StrandWelcomeState extends State<StrandWelcome>
                         ],
                       ),
                       const Spacer(),
+                      _progress(context, p),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: StrandButton(
@@ -326,6 +363,82 @@ class _StrandWelcomeState extends State<StrandWelcome>
     );
   }
 
+  /// Height of the button and the space around it.
+  static const _controls = 84.0;
+
+  double _progressHeight(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(22) + 18;
+
+  /// Leaving the app starts at the edges of the screen. A finger that drifts
+  /// sideways on the way must not turn the page.
+  List<Widget> _systemEdges(BuildContext context, Stage s) {
+    final edges = MediaQuery.systemGestureInsetsOf(context);
+    const still = AbsorbPointer(child: SizedBox.expand());
+    return [
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: _controls + s.pad.bottom,
+        child: still,
+      ),
+      Positioned(left: 0, top: 0, bottom: 0, width: edges.left, child: still),
+      Positioned(right: 0, top: 0, bottom: 0, width: edges.right, child: still),
+    ];
+  }
+
+  /// Where you are, and on the first page, how to move. The titles say the page
+  /// number to screen readers.
+  Widget _progress(BuildContext context, double p) {
+    final c = StrandColors.of(context);
+    return ExcludeSemantics(
+      child: IgnorePointer(
+        child: Container(
+          height: _progressHeight(context),
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 18),
+          child: Row(
+            children: [
+              for (var i = 0; i < _pages.length; i++)
+                () {
+                  final here = (1 - (i - p).abs()).clamp(0.0, 1.0);
+                  return Container(
+                    width: mix(8, 26, here),
+                    height: 8,
+                    margin: const EdgeInsets.only(right: 7),
+                    decoration: BoxDecoration(
+                      color: Color.lerp(
+                        c.quiet.withValues(alpha: .45),
+                        c.thread,
+                        here,
+                      ),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  );
+                }(),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Opacity(
+                  opacity: 1 - span(p, .2, .6),
+                  child: Text(
+                    context.tr('Swipe to see more'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: strandType(
+                      16,
+                      weight: 520,
+                      height: 1.3,
+                      color: c.quiet,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _text(
     BuildContext context,
     Stage s,
@@ -345,7 +458,7 @@ class _StrandWelcomeState extends State<StrandWelcome>
       child: Padding(
         padding: EdgeInsets.only(
           top: s.ground + 34 * s.f + 18 * (1 - enter),
-          bottom: 84 + s.pad.bottom,
+          bottom: _controls + _progressHeight(context) + s.pad.bottom,
         ),
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),

@@ -223,6 +223,40 @@ void main() {
     expect(find.text('What is your first step?').hitTestable(), findsOneWidget);
   });
 
+  testWidgets('leaving the app does not turn the page', (t) async {
+    await _open(t, '/onboarding');
+    t.view.systemGestureInsets = const FakeViewPadding(left: 30, right: 30);
+    await t.pump();
+    expect(find.text('Swipe to see more'), findsOneWidget);
+    final next = find.text('Set distractions aside').hitTestable();
+    for (final (from, by) in [
+      (const Offset(300, 908), const Offset(-250, -200)),
+      (const Offset(406, 400), const Offset(-250, 0)),
+    ]) {
+      await t.dragFrom(from, by);
+      await t.pumpAndSettle();
+      expect(next, findsNothing, reason: 'from $from');
+    }
+    await t.dragFrom(const Offset(350, 400), const Offset(-250, 0));
+    await t.pumpAndSettle();
+    expect(next, findsOneWidget);
+  });
+
+  testWidgets('the first page leans once to show it can be swiped', (t) async {
+    await t.pumpWidget(const PrototypeApp());
+    await t.pump(const Duration(milliseconds: 300));
+    final pages = find.byType(PageView);
+    double offset() => t.widget<PageView>(pages).controller!.offset;
+    var furthest = 0.0;
+    for (var i = 0; i < 100; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+      if (offset() > furthest) furthest = offset();
+    }
+    expect(furthest, greaterThan(40));
+    expect(offset(), 0);
+    expect(find.text('One step at a time').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('a tap cuts the opening short', (t) async {
     await t.pumpWidget(const PrototypeApp());
     await t.pump(const Duration(milliseconds: 300));

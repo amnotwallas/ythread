@@ -38,6 +38,8 @@ Nothing is saved yet, so the prototype always opens as a first launch.
 One snail, stretched over three pages: the head ("One step at a time"), the back ("Set distractions aside") and the shell ("Return to your thread"). It then draws together and sits on the card where the first step is written.
 
 - The language follows the device. It can be changed on every page of the welcome and in Settings. Other languages fall back to English.
+- Three marks show which page you are on, and the first one says that the pages can be swiped. If nobody moves, that page leans once towards the next.
+- Swipes that start on the system gesture areas, at the bottom and side edges, never turn the page.
 - Every page can be skipped, and the back gesture returns to the previous one.
 
 ## Accessibility and platform behaviour
