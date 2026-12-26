@@ -6,27 +6,24 @@ class YMark extends StatelessWidget {
     super.key,
     this.size = 24,
     required this.color,
-    this.branchColor,
-    this.weight = 2.6,
+    required this.branchColor,
   });
 
   final double size;
   final Color color;
-  final Color? branchColor;
-  final double weight;
+  final Color branchColor;
 
   @override
   Widget build(BuildContext context) => CustomPaint(
     size: Size.square(size),
-    painter: _YMarkPainter(color, branchColor ?? color, weight),
+    painter: _YMarkPainter(color, branchColor),
   );
 }
 
 class _YMarkPainter extends CustomPainter {
-  _YMarkPainter(this.color, this.branchColor, this.weight);
+  _YMarkPainter(this.color, this.branchColor);
   final Color color;
   final Color branchColor;
-  final double weight;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -34,7 +31,7 @@ class _YMarkPainter extends CustomPainter {
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = weight;
+      ..strokeWidth = 2.6;
     canvas.drawPath(
       Path()
         ..moveTo(6.3, 4.4)
@@ -52,7 +49,5 @@ class _YMarkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_YMarkPainter old) =>
-      old.color != color ||
-      old.branchColor != branchColor ||
-      old.weight != weight;
+      old.color != color || old.branchColor != branchColor;
 }

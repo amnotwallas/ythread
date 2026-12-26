@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 /// In-memory sample data for the design prototypes.
 ///
 /// Nothing here is persisted and none of it is meant to survive into the real
-/// implementation: it only lets both directions react to taps in the same way.
+/// implementation: it only lets the screens react to taps.
 class SampleStep {
   SampleStep(this.text, {this.done = false});
   final String text;
@@ -29,11 +29,6 @@ class AgendaItem {
   final bool important;
   final bool active;
   bool done = false;
-
-  /// Importance is always written out, never carried by weight or colour alone.
-  String? get detailLine => important
-      ? (detail == null ? 'Important' : '$detail, important')
-      : detail;
 }
 
 class Capture {

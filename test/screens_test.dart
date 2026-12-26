@@ -3,21 +3,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ythread/app.dart';
-import 'package:ythread/directions/block/block_style.dart';
 import 'package:ythread/directions/strand/strand_style.dart';
 import 'package:ythread/prototype/review_home.dart';
 import 'package:ythread/prototype/strings.dart';
 
-Future<void> _loadFonts() async {
-  for (final (family, path) in [
-    ('AtkinsonNext', 'atkinson_hyperlegible_next/AtkinsonHyperlegibleNext'),
-    ('MonaSans', 'mona_sans/MonaSans'),
-  ]) {
-    await (FontLoader(
-      family,
-    )..addFont(rootBundle.load('assets/fonts/$path.ttf'))).load();
-  }
-}
+Future<void> _loadFonts() =>
+    (FontLoader('AtkinsonNext')..addFont(
+          rootBundle.load(
+            'assets/fonts/atkinson_hyperlegible_next/'
+            'AtkinsonHyperlegibleNext.ttf',
+          ),
+        ))
+        .load();
 
 Future<void> _open(
   WidgetTester t,
@@ -49,98 +46,86 @@ double _contrast(Color a, Color b) {
 void main() {
   setUpAll(_loadFonts);
 
-  for (final d in ['a', 'b']) {
-    for (final route in [
-      for (final (r, _) in ReviewHome.screens) r,
-      if (d == 'a') ...[
-        'loading',
-        'loading-again',
-        'onboarding',
-        'onboarding-2',
-        'onboarding-3',
-        'first-step',
-      ],
-    ]) {
-      testWidgets('$d/$route fits small, large and enlarged-text screens', (
-        t,
-      ) async {
-        for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
-          debugDefaultTargetPlatformOverride = platform;
-          for (final language in ['en', if (d == 'a') 'es']) {
-            for (final (size, text) in [
-              (const Size(412, 915), 1.0),
-              (const Size(360, 640), 1.0),
-              (const Size(360, 740), 1.6),
-              (const Size(800, 1200), 1.0),
-            ]) {
-              await _open(
-                t,
-                '/$d/$route',
-                size: size,
-                text: text,
-                language: language,
-              );
-              expect(
-                t.takeException(),
-                isNull,
-                reason: '$platform $size text x$text $language',
-              );
-              await t.pumpWidget(const SizedBox());
-            }
+  for (final route in [
+    for (final (r, _) in ReviewHome.screens) r,
+    'onboarding-2',
+    'onboarding-3',
+  ]) {
+    testWidgets('$route fits small, large and enlarged-text screens', (
+      t,
+    ) async {
+      for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+        debugDefaultTargetPlatformOverride = platform;
+        for (final language in ['en', 'es']) {
+          for (final (size, text) in [
+            (const Size(412, 915), 1.0),
+            (const Size(360, 640), 1.0),
+            (const Size(360, 740), 1.6),
+            (const Size(800, 1200), 1.0),
+          ]) {
+            await _open(
+              t,
+              '/$route',
+              size: size,
+              text: text,
+              language: language,
+            );
+            expect(
+              t.takeException(),
+              isNull,
+              reason: '$platform $size text x$text $language',
+            );
+            await t.pumpWidget(const SizedBox());
           }
         }
-        debugDefaultTargetPlatformOverride = null;
-        expect(missingStrings, isEmpty, reason: 'not in Spanish yet');
-      });
-    }
-
-    testWidgets('$d: capturing a thought keeps the active step', (t) async {
-      const step = 'Find the old passport in the blue folder';
-      await _open(t, '/$d/focus');
-      expect(find.text(step), findsWidgets);
-      await t.tap(
-        d == 'a'
-            ? find.text('Capture')
-            : find.bySemanticsLabel('Capture a thought').hitTestable().last,
-      );
-      await t.pumpAndSettle();
-      await t.enterText(find.byType(TextField), 'Call the bank');
-      await t.tap(find.text('Keep it'));
-      await t.pumpAndSettle();
-      expect(find.text(step), findsWidgets);
-      expect(find.textContaining('1 thought kept'), findsOneWidget);
-    });
-
-    testWidgets('$d: tap targets are large enough and labelled', (t) async {
-      final handle = t.ensureSemantics();
-      for (final route in [
-        'today',
-        'focus',
-        'agenda',
-        'inbox',
-        'settings',
-        if (d == 'a') ...['onboarding', 'onboarding-3', 'first-step'],
-      ]) {
-        await _open(t, '/$d/$route');
-        await expectLater(
-          t,
-          meetsGuideline(androidTapTargetGuideline),
-          reason: route,
-        );
-        await expectLater(
-          t,
-          meetsGuideline(labeledTapTargetGuideline),
-          reason: route,
-        );
-        await t.pumpWidget(const SizedBox());
       }
-      handle.dispose();
+      debugDefaultTargetPlatformOverride = null;
+      expect(missingStrings, isEmpty, reason: 'not in Spanish yet');
     });
   }
 
-  testWidgets('a: opening the app leads to a first step of your own', (
-    t,
-  ) async {
+  testWidgets('capturing a thought keeps the active step', (t) async {
+    const step = 'Find the old passport in the blue folder';
+    await _open(t, '/focus');
+    expect(find.text(step), findsWidgets);
+    await t.tap(find.text('Capture'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Call the bank');
+    await t.tap(find.text('Keep it'));
+    await t.pumpAndSettle();
+    expect(find.text(step), findsWidgets);
+    expect(find.textContaining('1 thought kept'), findsOneWidget);
+  });
+
+  testWidgets('tap targets are large enough and labelled', (t) async {
+    final handle = t.ensureSemantics();
+    for (final route in [
+      'today',
+      'focus',
+      'agenda',
+      'inbox',
+      'settings',
+      'onboarding',
+      'onboarding-3',
+      'first-step',
+    ]) {
+      await _open(t, '/$route');
+      await expectLater(
+        t,
+        meetsGuideline(androidTapTargetGuideline),
+        reason: route,
+      );
+      await expectLater(
+        t,
+        meetsGuideline(labeledTapTargetGuideline),
+        reason: route,
+      );
+      await t.pumpWidget(const SizedBox());
+    }
+    handle.dispose();
+  });
+
+  testWidgets('opening the app leads to a first step of your own', (t) async {
     await _open(t, '/');
     expect(find.text('One step at a time'), findsOneWidget);
     await t.tap(find.text('Continue'));
@@ -169,8 +154,8 @@ void main() {
     expect(find.text('Renew passport'), findsNothing);
   });
 
-  testWidgets('a: skipping and going back from the first step', (t) async {
-    await _open(t, '/a/onboarding');
+  testWidgets('skipping and going back from the first step', (t) async {
+    await _open(t, '/onboarding');
     await t.tap(find.text('Skip'));
     await t.pumpAndSettle();
     expect(find.text('What is your first step?').hitTestable(), findsOneWidget);
@@ -184,9 +169,9 @@ void main() {
     expect(find.text('Resume'), findsOneWidget);
   });
 
-  testWidgets('a: the first step stays usable above the keyboard', (t) async {
+  testWidgets('the first step stays usable above the keyboard', (t) async {
     for (final size in [const Size(412, 915), const Size(360, 740)]) {
-      await _open(t, '/a/first-step', size: size);
+      await _open(t, '/first-step', size: size);
       t.view.viewInsets = const FakeViewPadding(bottom: 320);
       await t.pumpAndSettle();
       final button = t.getRect(find.text('Start'));
@@ -197,9 +182,7 @@ void main() {
     }
   });
 
-  testWidgets('a: the language follows the device until one is chosen', (
-    t,
-  ) async {
+  testWidgets('the language follows the device until one is chosen', (t) async {
     await _open(t, '/', language: 'es');
     expect(find.text('Un paso a la vez'), findsOneWidget);
     await t.tap(find.text('Español'));
@@ -223,11 +206,11 @@ void main() {
     await t.pumpWidget(const SizedBox());
 
     // Languages without a translation fall back to English.
-    await _open(t, '/a/onboarding', language: 'fr');
+    await _open(t, '/onboarding', language: 'fr');
     expect(find.text('One step at a time'), findsOneWidget);
   });
 
-  testWidgets('a: reduced motion skips the opening', (t) async {
+  testWidgets('reduced motion skips the opening', (t) async {
     t.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(t.platformDispatcher.clearAllTestValues);
@@ -240,7 +223,7 @@ void main() {
     expect(find.text('What is your first step?').hitTestable(), findsOneWidget);
   });
 
-  testWidgets('a: a tap cuts the opening short', (t) async {
+  testWidgets('a tap cuts the opening short', (t) async {
     await t.pumpWidget(const PrototypeApp());
     await t.pump(const Duration(milliseconds: 300));
     await t.pump(const Duration(milliseconds: 500));
@@ -251,22 +234,9 @@ void main() {
     expect(find.text('Skip').hitTestable(), findsOneWidget);
   });
 
-  testWidgets('a: later launches wake the snail and open Today', (t) async {
-    await _open(t, '/a/loading-again');
+  testWidgets('later launches wake the snail and open Today', (t) async {
+    await _open(t, '/loading-again');
     expect(find.text('Resume'), findsOneWidget);
-  });
-
-  testWidgets('b: focus hides the screen behind it from screen readers', (
-    t,
-  ) async {
-    final handle = t.ensureSemantics();
-    await _open(t, '/b/today');
-    expect(find.bySemanticsLabel('Too much right now?'), findsOneWidget);
-    await t.pumpWidget(const SizedBox());
-    await _open(t, '/b/focus');
-    expect(find.bySemanticsLabel('Step done'), findsOneWidget);
-    expect(find.bySemanticsLabel('Too much right now?'), findsNothing);
-    handle.dispose();
   });
 
   test('text colours reach WCAG AA', () {
@@ -275,29 +245,13 @@ void main() {
         ('light', StrandColors.light),
         ('dark', StrandColors.dark),
       ]) ...{
-        'a $n ink': (c.ink, c.ground),
-        'a $n quiet': (c.quiet, c.ground),
-        'a $n quiet on sheet': (c.quiet, c.raised),
-        'a $n thread': (c.thread, c.ground),
-        'a $n thread on wash': (c.thread, c.wash),
-        'a $n branch': (c.branch, c.ground),
-        'a $n button': (c.onThread, c.thread),
-      },
-      for (final (n, c) in [
-        ('light', BlockColors.light),
-        ('dark', BlockColors.dark),
-      ]) ...{
-        'b $n ink': (c.ink, c.ground),
-        'b $n quiet': (c.quiet, c.ground),
-        'b $n slip': (c.onSlip, c.slip),
-        for (final (m, x) in [
-          ('running', c.running),
-          ('paused', c.paused),
-        ]) ...{
-          'b $n $m ink': (x.ink, x.fill),
-          'b $n $m quiet': (x.quiet, x.fill),
-          'b $n $m button': (x.onButton, x.button),
-        },
+        '$n ink': (c.ink, c.ground),
+        '$n quiet': (c.quiet, c.ground),
+        '$n quiet on sheet': (c.quiet, c.raised),
+        '$n thread': (c.thread, c.ground),
+        '$n thread on wash': (c.thread, c.wash),
+        '$n branch': (c.branch, c.ground),
+        '$n button': (c.onThread, c.thread),
       },
     };
     final low = {

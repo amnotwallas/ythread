@@ -8,14 +8,12 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   LicenseRegistry.addLicense(() async* {
-    for (final (name, path) in [
-      ('Atkinson Hyperlegible Next', 'atkinson_hyperlegible_next'),
-      ('Mona Sans', 'mona_sans'),
-    ]) {
-      yield LicenseEntryWithLineBreaks([
-        name,
-      ], await rootBundle.loadString('assets/fonts/$path/OFL.txt'));
-    }
+    yield LicenseEntryWithLineBreaks(
+      ['Atkinson Hyperlegible Next'],
+      await rootBundle.loadString(
+        'assets/fonts/atkinson_hyperlegible_next/OFL.txt',
+      ),
+    );
   });
   runApp(const PrototypeApp());
 }

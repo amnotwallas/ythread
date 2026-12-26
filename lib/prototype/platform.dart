@@ -23,13 +23,8 @@ abstract final class PIcon {
       isIOS(c) ? CupertinoIcons.gear : Icons.settings_outlined;
   static IconData play(BuildContext c) =>
       isIOS(c) ? CupertinoIcons.play_fill : Icons.play_arrow_rounded;
-  static IconData pause(BuildContext c) =>
-      isIOS(c) ? CupertinoIcons.pause_fill : Icons.pause_rounded;
   static IconData check(BuildContext c) =>
       isIOS(c) ? CupertinoIcons.checkmark_alt : Icons.check_rounded;
-  static IconData smaller(BuildContext c) => isIOS(c)
-      ? CupertinoIcons.arrow_down_right_arrow_up_left
-      : Icons.compress_rounded;
   static IconData forward(BuildContext c) =>
       isIOS(c) ? CupertinoIcons.chevron_forward : Icons.arrow_forward_rounded;
   static IconData collapse(BuildContext c) => isIOS(c)

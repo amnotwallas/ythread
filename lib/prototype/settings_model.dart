@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'sample_state.dart';
 import 'strings.dart';
 
-/// Shared settings content, so both directions are compared on form alone.
+/// What Settings contains, apart from how it is drawn.
 sealed class SettingRow {
   const SettingRow(this.title, [this.detail]);
   final String title;
@@ -15,7 +15,7 @@ class ValueSetting extends SettingRow {
   final String value;
 }
 
-/// Opens the language choice in Strand.
+/// Opens the language choice.
 class LanguageSetting extends ValueSetting {
   const LanguageSetting(super.title, super.value);
 }

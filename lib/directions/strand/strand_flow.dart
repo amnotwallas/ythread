@@ -643,8 +643,7 @@ class StrandResume extends StatelessWidget {
                       child: StrandTextButton(
                         label: context.tr('Not this one now'),
                         color: c.quiet,
-                        onTap: () =>
-                            Navigator.of(context).pushNamed('/a/today'),
+                        onTap: () => Navigator.of(context).pushNamed('/today'),
                       ),
                     ),
                   ],
