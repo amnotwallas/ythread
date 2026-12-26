@@ -7,6 +7,7 @@ import '../../prototype/strings.dart';
 import 'strand_style.dart';
 import 'strand_thread.dart';
 import 'strand_when.dart';
+import 'strand_words.dart';
 
 /// Opens [item]. If it is started there, [openToday] shows it.
 Future<void> openStrandTask(
@@ -72,7 +73,7 @@ class StrandTask extends StatelessWidget {
                   above: begun,
                   below: begun,
                   padding: const EdgeInsets.fromLTRB(hang, 16, edge, 4),
-                  child: _Words(
+                  child: StrandWords(
                     context.tr(item.title),
                     label: 'Name',
                     style: strandType(
@@ -93,7 +94,7 @@ class StrandTask extends StatelessWidget {
                   below: begun,
                   after: steps.firstOrNull?.text,
                   padding: const EdgeInsets.fromLTRB(hang, 0, edge, 8),
-                  child: _Words(
+                  child: StrandWords(
                     context.tr(item.note),
                     label: 'Add a note',
                     hint: true,
@@ -206,83 +207,6 @@ class _When extends StatelessWidget {
   }
 }
 
-/// Text that is changed where it is read. It looks like text, not like a form.
-class _Words extends StatefulWidget {
-  const _Words(
-    this.text, {
-    required this.label,
-    this.hint = false,
-    required this.style,
-    this.onChanged,
-    this.onLeft,
-  });
-  final String text;
-
-  /// What it is, for screen readers. With [hint] it also shows while empty.
-  final String label;
-  final bool hint;
-  final TextStyle style;
-  final ValueChanged<String>? onChanged;
-
-  /// Nobody is writing any more.
-  final ValueChanged<String>? onLeft;
-
-  @override
-  State<_Words> createState() => _WordsState();
-}
-
-class _WordsState extends State<_Words> {
-  late final _field = TextEditingController(text: widget.text);
-  late final _focus = FocusNode()..addListener(_moved);
-
-  void _moved() {
-    if (_focus.hasFocus) return;
-    final text = _field.text.trim();
-    // A name cannot be left empty.
-    if (text.isEmpty && !widget.hint && widget.onLeft == null) {
-      _field.text = widget.text;
-    }
-    widget.onLeft?.call(text);
-  }
-
-  @override
-  void dispose() {
-    _field.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: widget.hint ? null : context.tr(widget.label),
-    child: TextField(
-      controller: _field,
-      focusNode: _focus,
-      maxLines: null,
-      keyboardType: TextInputType.text,
-      textInputAction: TextInputAction.done,
-      textCapitalization: TextCapitalization.sentences,
-      onChanged: (text) => widget.onChanged?.call(text.trim()),
-      style: widget.style,
-      decoration: InputDecoration(
-        border: InputBorder.none,
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        hintText: widget.hint ? context.tr(widget.label) : null,
-        hintStyle: strandType(
-          17,
-          weight: 520,
-          color: StrandColors.of(context).thread,
-        ),
-      ),
-    ),
-  );
-}
-
-const _stepType = 18.0;
-double _middle(BuildContext context) =>
-    12 + MediaQuery.textScalerOf(context).scale(_stepType) * .675;
-
 /// Its loop marks it as done; its words can be changed. Left empty, it goes.
 class _StepRow extends StatelessWidget {
   const _StepRow(this.item, this.index, {super.key});
@@ -302,19 +226,14 @@ class _StepRow extends StatelessWidget {
           above: (before ?? step).done ? Strand.done : Strand.ahead,
           below: step.done ? Strand.done : Strand.ahead,
           knot: step.done ? Knot.done : Knot.ahead,
-          knotY: _middle(context),
+          knotY: StrandAddStep.middle(context),
           seed: step.text,
           before: before?.text,
           after: steps.elementAtOrNull(index + 1)?.text,
-          child: _Words(
+          child: StrandWords(
             context.tr(step.text),
             label: 'Step',
-            style: strandType(
-              _stepType,
-              weight: 500,
-              height: 1.35,
-              color: step.done ? c.quiet : c.ink,
-            ),
+            style: StrandAddStep.type(step.done ? c.quiet : c.ink),
             onLeft: (text) {
               if (text.isEmpty) return s.removeStep(item, step);
               if (text == context.tr(step.text)) return;
@@ -339,60 +258,20 @@ class _StepRow extends StatelessWidget {
 }
 
 /// Always there, so writing several steps needs nothing but the keyboard.
-class _AddStep extends StatefulWidget {
+class _AddStep extends StatelessWidget {
   const _AddStep(this.item, {super.key});
   final AgendaItem item;
 
   @override
-  State<_AddStep> createState() => _AddStepState();
-}
-
-class _AddStepState extends State<_AddStep> {
-  final _field = TextEditingController();
-  late final FocusNode _focus = FocusNode()
-    ..addListener(() {
-      if (!_focus.hasFocus) _add();
-    });
-
-  void _add() {
-    final text = _field.text.trim();
-    if (text.isEmpty || !mounted) return;
-    _field.clear();
-    SampleScope.of(context).addStep(widget.item, text);
-  }
-
-  @override
-  void dispose() {
-    _field.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final c = StrandColors.of(context);
-    final last = widget.item.steps.lastOrNull;
+    final last = item.steps.lastOrNull;
     return OnThread(
       above: last?.done ?? false ? Strand.done : Strand.ahead,
       below: Strand.none,
-      knotY: _middle(context),
+      knotY: StrandAddStep.middle(context),
       before: last?.text,
-      child: TextField(
-        controller: _field,
-        focusNode: _focus,
-        textInputAction: TextInputAction.next,
-        textCapitalization: TextCapitalization.sentences,
-        // Stays open for the next one.
-        onEditingComplete: () =>
-            _field.text.trim().isEmpty ? _focus.unfocus() : _add(),
-        style: strandType(_stepType, weight: 500, height: 1.35, color: c.ink),
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          hintText: context.tr('Add a step'),
-          hintStyle: strandType(17, weight: 520, color: c.thread),
-        ),
+      child: StrandAddStep(
+        onAdd: (text) => SampleScope.of(context).addStep(item, text),
       ),
     );
   }

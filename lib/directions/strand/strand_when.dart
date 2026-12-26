@@ -271,6 +271,7 @@ class StrandWhen extends StatefulWidget {
     super.key,
     required this.onChanged,
     this.writing,
+    this.hours = true,
   });
   final When when;
   final ValueChanged<When> onChanged;
@@ -278,6 +279,9 @@ class StrandWhen extends StatefulWidget {
   /// Something is being written above. The month and the hours then wait until
   /// they are asked for, and take turns with the keyboard.
   final FocusNode? writing;
+
+  /// Whether the hour and the reminder show.
+  final bool hours;
 
   @override
   State<StrandWhen> createState() => _StrandWhenState();
@@ -288,6 +292,7 @@ class _StrandWhenState extends State<StrandWhen> {
 
   /// The hour takes the place of the month, so nothing opens on top.
   late _Picker _picker = _rest;
+  final _open = GlobalKey();
 
   When get _when => widget.when;
 
@@ -308,8 +313,20 @@ class _StrandWhenState extends State<StrandWhen> {
   }
 
   void _show(_Picker picker) {
-    if (picker != _rest) widget.writing?.unfocus();
+    if (picker != _rest) FocusScope.of(context).unfocus();
     setState(() => _picker = picker);
+  }
+
+  /// On a small screen it may have opened below the edge.
+  void _reveal() {
+    final open = _open.currentContext;
+    if (_picker == _Picker.none || open == null) return;
+    Scrollable.ensureVisible(
+      open,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      duration: motion(context, Motion.swap),
+      curve: Motion.ease,
+    );
   }
 
   void _pick(DateTime day) {
@@ -364,7 +381,9 @@ class _StrandWhenState extends State<StrandWhen> {
     final label = strandType(17.5, weight: 480, height: 1.3);
     final day = _when.day, time = _when.time;
     final writing = widget.writing != null;
-    final other = day != null && day != today && day != tomorrow;
+    final other = day != null && day != today;
+    // While the month is open, another day is what is being answered.
+    final asking = writing && _picker == _Picker.days;
     final hours = _picker == _Picker.hours;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -378,22 +397,18 @@ class _StrandWhenState extends State<StrandWhen> {
               if (writing)
                 StrandChoice(
                   context.tr('Ideas'),
-                  on: day == null,
+                  on: day == null && !asking,
                   onTap: () => _noDay(someday: false),
                 ),
-              for (final (name, date) in [
-                ('Today', today),
-                ('Tomorrow', tomorrow),
-              ])
-                StrandChoice(
-                  context.tr(name),
-                  on: day == date,
-                  onTap: () => _pick(date),
-                ),
+              StrandChoice(
+                context.tr('Today'),
+                on: day == today && !asking,
+                onTap: () => _pick(today),
+              ),
               if (writing)
                 StrandChoice(
                   other ? context.day(day) : context.tr('Another day'),
-                  on: other,
+                  on: other || asking,
                   onTap: () => _show(_Picker.days),
                 )
               else
@@ -409,11 +424,13 @@ class _StrandWhenState extends State<StrandWhen> {
           duration: motion(context, Motion.resize),
           curve: Motion.ease,
           alignment: Alignment.topCenter,
+          onEnd: _reveal,
           child: _picker == _Picker.none
               ? const SizedBox(width: double.infinity)
               : Padding(
                   padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                   child: SizedBox(
+                    key: _open,
                     height: StrandMonth.height,
                     child: Relay(
                       alignment: Alignment.center,
@@ -434,51 +451,55 @@ class _StrandWhenState extends State<StrandWhen> {
                   ),
                 ),
         ),
-        if (writing) const SizedBox(height: 8),
-        Semantics(
-          button: true,
-          expanded: hours,
-          child: InkWell(
-            onTap: _toggleHours,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 52),
-              padding: const EdgeInsets.fromLTRB(28, 8, 28, 8),
-              child: Row(
-                children: [
-                  Expanded(child: Text(context.tr('Time'), style: label)),
-                  Text(
-                    time == null ? context.tr('No time') : context.hour(time),
-                    style: strandType(
-                      17.5,
-                      weight: time == null ? 420 : 640,
-                      height: 1.3,
-                      color: hours
-                          ? c.thread
-                          : time == null
-                          ? c.quiet
-                          : c.ink,
+        if (writing && widget.hours) const SizedBox(height: 8),
+        if (widget.hours) ...[
+          Semantics(
+            button: true,
+            expanded: hours,
+            child: InkWell(
+              onTap: _toggleHours,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 52),
+                padding: const EdgeInsets.fromLTRB(28, 8, 28, 8),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(context.tr('Time'), style: label)),
+                    Text(
+                      time == null ? context.tr('No time') : context.hour(time),
+                      style: strandType(
+                        17.5,
+                        weight: time == null ? 420 : 640,
+                        height: 1.3,
+                        color: hours
+                            ? c.thread
+                            : time == null
+                            ? c.quiet
+                            : c.ink,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        MergeSemantics(
-          child: InkWell(
-            onTap: () => _setRemind(!_when.remind),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 52),
-              padding: const EdgeInsets.fromLTRB(28, 2, 24, 2),
-              child: Row(
-                children: [
-                  Expanded(child: Text(context.tr('Remind me'), style: label)),
-                  StrandSwitch(value: _when.remind, onChanged: _setRemind),
-                ],
+          MergeSemantics(
+            child: InkWell(
+              onTap: () => _setRemind(!_when.remind),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 52),
+                padding: const EdgeInsets.fromLTRB(28, 2, 24, 2),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(context.tr('Remind me'), style: label),
+                    ),
+                    StrandSwitch(value: _when.remind, onChanged: _setRemind),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }

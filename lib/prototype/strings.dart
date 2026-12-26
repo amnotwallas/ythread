@@ -108,6 +108,8 @@ const _es = {
   'Task': 'Tarea',
   'Name': 'Nombre',
   'Step': 'Paso',
+  'Note': 'Nota',
+  'Steps': 'Pasos',
   'Add a date': 'Poner fecha',
   'Add a note': 'Agregar una nota',
   'Add a step': 'Agregar un paso',

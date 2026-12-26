@@ -57,7 +57,7 @@ class AgendaItem {
   final List<SampleStep> steps;
 
   /// Counts up as ideas come in.
-  final int turn;
+  int turn;
 
   /// Small first steps offered by "I'm stuck". Editable offline templates in
   /// the real app.
@@ -392,16 +392,8 @@ class SampleState extends ChangeNotifier {
   }
 
   /// Without a day it is an idea.
-  void capture(
-    String text, {
-    DateTime? day,
-    TimeOfDay? time,
-    bool remind = false,
-  }) => update(
-    () => agenda.add(
-      AgendaItem(text, day: day, time: time, remind: remind, turn: _turn++),
-    ),
-  );
+  void capture(AgendaItem item) =>
+      update(() => agenda.add(item..turn = _turn++));
 }
 
 class SampleScope extends InheritedNotifier<SampleState> {

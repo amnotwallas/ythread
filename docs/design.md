@@ -57,9 +57,11 @@ Today answers one question: what do I do now? It shows the step, its note and a 
 
 ## Writing something down
 
-The plus is where anything starts: one line to write on, with its day, hour and reminder below. It goes to Ideas unless a day is chosen, so nothing has to be decided to keep it.
+The plus is where anything starts. It opens with one line to write on, and what is kept goes to Ideas unless a day is chosen, so nothing has to be decided.
 
-- The day, hour and reminder are the same controls as in a task.
+- A note, steps and a reminder wait in one quiet row. Each goes to its own place once it is asked for; what nobody asks for never shows.
+- What is being written has a strand of its own, off the thread, with a loop for each step.
+- Another day lights up as soon as it is touched and shows the month. There is no button for tomorrow: it is one tap away in the month.
 - The month and the hours take turns with the keyboard, in the same sheet.
 - The step in progress stays in sight above the line.
 

@@ -108,7 +108,6 @@ void main() {
     for (final (text, choice, section) in [
       ('Call the bank', null, Section.ideas),
       ('Buy bread', 'Today', Section.today),
-      ('Return the books', 'Tomorrow', Section.upcoming),
     ]) {
       await t.tap(add);
       await t.pumpAndSettle();
@@ -129,15 +128,25 @@ void main() {
     await t.pumpAndSettle();
     expect(_state(t).agenda, hasLength(before));
 
-    // Another day comes from the month.
+    // Another day comes from the month, and shows that it is being asked for.
+    bool on(String choice) =>
+        t.widget<StrandChoice>(find.widgetWithText(StrandChoice, choice)).on;
     await t.tap(add);
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), 'See the exhibition');
+    expect(on('Ideas'), isTrue);
+    await t.tap(find.text('Another day'));
+    await t.pumpAndSettle();
+    expect((on('Ideas'), on('Another day')), (false, true));
+    // Going back to the words leaves things as they were.
+    await t.tap(find.byType(TextField));
+    await t.pumpAndSettle();
+    expect((on('Ideas'), on('Another day')), (true, false));
     await t.tap(find.text('Another day'));
     await t.pumpAndSettle();
     await t.tap(find.text('30'));
     await t.pumpAndSettle();
-    expect(find.text('Wed, Dec 30'), findsOneWidget);
+    expect(on('Wed, Dec 30'), isTrue);
     await t.tap(find.text('Keep it'));
     await t.pumpAndSettle();
     expect(_item(t, 'See the exhibition').day, DateTime(2026, 12, 30));
@@ -155,17 +164,21 @@ void main() {
 
     await tap(find.bySemanticsLabel('Write something down'));
     await t.enterText(find.byType(TextField), 'Call the dentist');
+    expect(find.text('Time'), findsNothing);
     // A reminder needs a day and an hour that is still to come.
     await tap(find.text('Remind me'));
     expect(on('Today'), isTrue);
     expect(find.text('5:00 PM').hitTestable(), findsOneWidget);
     await tap(find.widgetWithText(StrandChoice, 'Ideas'));
     expect(find.text('No time'), findsOneWidget);
-    await tap(find.widgetWithText(StrandChoice, 'Tomorrow'));
+    await tap(find.text('Another day'));
+    await tap(find.text('27'));
+    expect(on('Tomorrow'), isTrue);
     await tap(find.text('Remind me'));
     expect(find.text('9:00 AM'), findsOneWidget);
 
     // The hours and the keyboard take turns.
+    await tap(find.byType(TextField));
     expect(t.testTextInput.isVisible, isTrue);
     await tap(find.text('Time'));
     expect(find.byType(CupertinoDatePicker), findsOneWidget);
@@ -181,20 +194,92 @@ void main() {
     expect(_state(t).coming, contains(item));
   });
 
+  testWidgets('a note and steps can be written with it', (t) async {
+    await _open(t, '/today');
+    Finder field(String text) => find.widgetWithText(TextField, text);
+    Future<void> tap(Finder what) async {
+      await t.tap(what);
+      await t.pumpAndSettle();
+    }
+
+    Future<void> enter(TextInputAction action) async {
+      await t.testTextInput.receiveAction(action);
+      await t.pumpAndSettle();
+    }
+
+    await tap(find.bySemanticsLabel('Write something down'));
+    await t.enterText(find.byType(TextField), 'See the doctor');
+    // Each one goes to its place, ready to be written.
+    await tap(find.text('Steps'));
+    expect(find.text('Steps'), findsNothing);
+    for (final step in ['Find the results', 'Write my questons', 'Oops']) {
+      t.testTextInput.enterText(step);
+      await enter(TextInputAction.next);
+    }
+    await tap(find.text('Note'));
+    t.testTextInput.enterText('Bring the prescription');
+    await t.pumpAndSettle();
+    expect(find.text('Note'), findsNothing);
+
+    // They can be corrected, or left empty to go.
+    await t.enterText(field('Write my questons'), 'Write my questions');
+    await enter(TextInputAction.done);
+    await t.enterText(field('Oops'), '');
+    await enter(TextInputAction.done);
+    expect(find.byType(TextField), findsNWidgets(5));
+
+    // The month leaves the words alone, and one still being written counts.
+    await tap(find.text('Another day'));
+    await tap(find.byTooltip('Next month'));
+    await tap(find.text('12'));
+    await t.enterText(field('Add a step'), 'Leave early');
+    await tap(find.text('Keep it'));
+    final item = _item(t, 'See the doctor');
+    expect(item.note, 'Bring the prescription');
+    expect(item.day, DateTime(2027, 1, 12));
+    expect(
+      [for (final step in item.steps) step.text],
+      ['Find the results', 'Write my questions', 'Leave early'],
+    );
+  });
+
   testWidgets('writing fits above the keyboard on a small screen', (t) async {
     await _open(t, '/today', size: const Size(360, 640));
-    t.view.viewInsets = FakeViewPadding(bottom: 280 * t.view.devicePixelRatio);
+    final keyboard = FakeViewPadding(bottom: 280 * t.view.devicePixelRatio);
+    t.view.viewInsets = keyboard;
     addTearDown(t.view.resetViewInsets);
     await t.tap(find.bySemanticsLabel('Write something down'));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
-    for (final what in [find.byType(TextField), find.text('Keep it')]) {
+    for (final what in [
+      find.byType(TextField),
+      find.text('Steps'),
+      find.text('Keep it'),
+    ]) {
       expect(what.hitTestable(), findsOneWidget);
       expect(t.getRect(what).bottom, lessThanOrEqualTo(360));
     }
-    await t.ensureVisible(find.text('Remind me'));
+    // The line for the next step stays in sight.
+    await t.tap(find.text('Steps'));
     await t.pumpAndSettle();
-    expect(find.text('Remind me').hitTestable(), findsOneWidget);
+    for (final step in ['One', 'Two', 'Three', 'Four']) {
+      t.testTextInput.enterText(step);
+      await t.testTextInput.receiveAction(TextInputAction.next);
+      await t.pumpAndSettle();
+      expect(
+        find.widgetWithText(TextField, 'Add a step').hitTestable(),
+        findsOneWidget,
+        reason: step,
+      );
+    }
+    // And so does the month, once the keyboard makes way for it.
+    await t.ensureVisible(find.text('Another day'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Another day'));
+    t.view.viewInsets = FakeViewPadding.zero;
+    await t.pumpAndSettle();
+    expect(find.text('30').hitTestable(), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('tap targets are large enough and labelled', (t) async {
