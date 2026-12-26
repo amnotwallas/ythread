@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'directions/strand/strand.dart';
-import 'prototype/platform.dart';
 import 'prototype/review_home.dart';
 import 'prototype/sample_state.dart';
 import 'prototype/strings.dart';
@@ -46,25 +45,22 @@ class _PrototypeAppState extends State<PrototypeApp> {
     state: state,
     child: ListenableBuilder(
       listenable: state,
-      builder: (_, _) => InboxCount(
-        count: state.captures.length,
-        child: MaterialApp(
-          title: 'yThread',
-          debugShowCheckedModeBanner: false,
-          locale: state.locale,
-          supportedLocales: [for (final l in languages.keys) Locale(l)],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          themeMode: state.themeMode,
-          theme: ThemeData(useMaterial3: true, fontFamily: 'AtkinsonNext'),
-          darkTheme: ThemeData(
-            useMaterial3: true,
-            brightness: Brightness.dark,
-            fontFamily: 'AtkinsonNext',
-          ),
-          initialRoute: widget.initialRoute,
-          onGenerateInitialRoutes: _initialRoutes,
-          onGenerateRoute: _route,
+      builder: (_, _) => MaterialApp(
+        title: 'yThread',
+        debugShowCheckedModeBanner: false,
+        locale: state.locale,
+        supportedLocales: [for (final l in languages.keys) Locale(l)],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        themeMode: state.themeMode,
+        theme: ThemeData(useMaterial3: true, fontFamily: 'AtkinsonNext'),
+        darkTheme: ThemeData(
+          useMaterial3: true,
+          brightness: Brightness.dark,
+          fontFamily: 'AtkinsonNext',
         ),
+        initialRoute: widget.initialRoute,
+        onGenerateInitialRoutes: _initialRoutes,
+        onGenerateRoute: _route,
       ),
     ),
   );

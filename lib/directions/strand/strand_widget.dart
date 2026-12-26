@@ -4,7 +4,6 @@ import '../../prototype/platform.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
 import '../../prototype/widget_stage.dart';
-import '../../prototype/y_mark.dart';
 import 'strand_style.dart';
 
 class StrandWidgetPreview extends StatelessWidget {
@@ -168,12 +167,10 @@ class _Branch extends StatelessWidget {
       width: 56,
       height: 48,
       decoration: BoxDecoration(
-        color: c.wash,
+        color: c.branchWash,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Center(
-        child: YMark(size: 24, color: c.thread, branchColor: c.branch),
-      ),
+      child: Icon(PIcon.add(context), size: 24, color: c.branch),
     );
   }
 }

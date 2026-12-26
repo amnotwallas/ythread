@@ -6,7 +6,7 @@ import '../../prototype/sample_state.dart';
 import '../../prototype/settings_model.dart';
 import '../../prototype/strings.dart';
 import 'strand_language.dart';
-import 'strand_shell.dart';
+import 'strand_dock.dart';
 import 'strand_style.dart';
 
 class StrandSettings extends StatelessWidget {
@@ -138,36 +138,41 @@ class StrandSettings extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         title: Text(context.tr('Settings'), style: strandType(19, weight: 640)),
       ),
-      bottomNavigationBar: const NowStrip(bottomInset: true),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
-        children: [
-          for (final (title, rows) in [
-            ...settingsFor(s),
-            if (allScreens)
-              (
-                'Prototype',
-                const [
-                  ActionSetting(
-                    'All screens',
-                    'For design review. Not part of the app.',
+      extendBody: true,
+      bottomNavigationBar: const StrandDock.step(),
+      body: Builder(
+        builder: (context) => ListView(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom + 12,
+          ),
+          children: [
+            for (final (title, rows) in [
+              ...settingsFor(s),
+              if (allScreens)
+                (
+                  'Prototype',
+                  const [
+                    ActionSetting(
+                      'All screens',
+                      'For design review. Not part of the app.',
+                    ),
+                  ],
+                ),
+            ]) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(hang, 22, edge, 4),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    context.tr(title),
+                    style: strandType(16, weight: 640, color: c.thread),
                   ),
-                ],
-              ),
-          ]) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(hang, 22, edge, 4),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  context.tr(title),
-                  style: strandType(16, weight: 640, color: c.thread),
                 ),
               ),
-            ),
-            for (final r in rows) row(r),
+              for (final r in rows) row(r),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

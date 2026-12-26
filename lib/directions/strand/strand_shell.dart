@@ -4,6 +4,7 @@ import '../../prototype/motion.dart';
 import '../../prototype/platform.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
+import 'strand_dock.dart';
 import 'strand_flow.dart';
 import 'strand_settings.dart';
 import 'strand_style.dart';
@@ -21,107 +22,19 @@ class _StrandShellState extends State<StrandShell> {
 
   @override
   Widget build(BuildContext context) {
-    final c = StrandColors.of(context);
     return Scaffold(
-      body: Column(
-        children: [
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: motion(context, Motion.swap),
-              switchInCurve: Motion.ease,
-              child: KeyedSubtree(
-                key: ValueKey(tab),
-                child: const [_Today(), _Agenda(), _Inbox()][tab],
-              ),
-            ),
-          ),
-          if (tab != 0) const NowStrip(),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: c.ground,
-              border: Border(top: BorderSide(color: c.rule)),
-            ),
-            child: PlatformNav(
-              index: tab,
-              onSelect: (i) => setState(() => tab = i),
-              background: c.ground,
-              selected: c.thread,
-              unselected: c.quiet,
-              indicator: c.wash,
-              badgeColor: c.branch,
-              onBadge: c.ground,
-            ),
-          ),
-        ],
+      extendBody: true,
+      resizeToAvoidBottomInset: false,
+      bottomNavigationBar: StrandDock(
+        index: tab,
+        onSelect: (i) => setState(() => tab = i),
       ),
-    );
-  }
-}
-
-/// Keeps the active step visible on every screen that is not about it.
-class NowStrip extends StatelessWidget {
-  const NowStrip({super.key, this.bottomInset = false});
-  final bool bottomInset;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = StrandColors.of(context);
-    final s = SampleScope.of(context);
-    return Material(
-      color: c.wash,
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: bottomInset ? MediaQuery.viewPaddingOf(context).bottom : 0,
-        ),
-        child: OnThread(
-          below: Strand.now,
-          padding: const EdgeInsets.only(right: 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: () => strandPush(context, const StrandFocus()),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(hang, 12, 12, 12),
-                    child: Semantics(
-                      button: true,
-                      label: context.tr('Current step: {0}. Open focus.', [
-                        context.tr(s.nextStep),
-                      ]),
-                      excludeSemantics: true,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            context.tr(s.running ? 'Now' : 'Paused'),
-                            style: strandType(
-                              14,
-                              weight: 560,
-                              height: 1.2,
-                              color: c.thread,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            context.tr(s.nextStep),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: strandType(16.5, weight: 600, height: 1.25),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              StrandCaptureButton(
-                size: 52,
-                color: c.ground,
-                onTap: () => showStrandCapture(context),
-              ),
-            ],
-          ),
+      body: AnimatedSwitcher(
+        duration: motion(context, Motion.swap),
+        switchInCurve: Motion.ease,
+        child: KeyedSubtree(
+          key: ValueKey(tab),
+          child: const [_Today(), _Agenda(), _Inbox()][tab],
         ),
       ),
     );
@@ -245,26 +158,9 @@ class _Today extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(edge, 0, edge, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: StrandButton(
-                  label: context.tr(s.running ? 'Keep going' : 'Resume'),
-                  icon: PIcon.play(context),
-                  onTap: () {
-                    s.start();
-                    strandPush(context, const StrandFocus());
-                  },
-                ),
-              ),
-              const SizedBox(width: 12),
-              StrandCaptureButton(onTap: () => showStrandCapture(context)),
-            ],
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom,
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
           child: StrandTextButton(
             label: context.tr('Too much right now?'),
             color: c.quiet,
@@ -364,7 +260,9 @@ class _Agenda extends StatelessWidget {
         const _Header('Agenda'),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.only(bottom: 20),
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.paddingOf(context).bottom + 12,
+            ),
             children: [
               ...section('Today', AgendaSection.today, Strand.done),
               ...section('Upcoming', AgendaSection.upcoming, Strand.ahead),
@@ -498,8 +396,12 @@ class _InboxState extends State<_Inbox> {
                             ),
                           ),
                         ),
-                      const Expanded(
-                        child: OnThread(child: SizedBox(height: 96)),
+                      Expanded(
+                        child: OnThread(
+                          child: SizedBox(
+                            height: MediaQuery.paddingOf(context).bottom + 12,
+                          ),
+                        ),
                       ),
                     ],
                   ),

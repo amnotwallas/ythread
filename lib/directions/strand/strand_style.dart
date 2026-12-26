@@ -5,8 +5,6 @@ import 'package:flutter/services.dart';
 
 import '../../prototype/motion.dart';
 import '../../prototype/platform.dart';
-import '../../prototype/strings.dart';
-import '../../prototype/y_mark.dart';
 
 /// Direction A. The thread is the interface: a single line at a fixed x runs
 /// through every screen. Solid is done, thick is now, dotted is ahead, and a
@@ -22,9 +20,11 @@ class StrandColors {
     required this.onThread,
     required this.branch,
     required this.wash,
+    required this.branchWash,
   });
 
-  final Color ground, raised, ink, quiet, rule, thread, onThread, branch, wash;
+  final Color ground, raised, ink, quiet, rule;
+  final Color thread, onThread, branch, wash, branchWash;
 
   static const light = StrandColors._(
     ground: Color(0xFFF3F6F4),
@@ -36,6 +36,7 @@ class StrandColors {
     onThread: Color(0xFFFFFFFF),
     branch: Color(0xFF9A5312),
     wash: Color(0xFFDFEAE3),
+    branchWash: Color(0xFFF2E2D1),
   );
 
   static const dark = StrandColors._(
@@ -48,6 +49,7 @@ class StrandColors {
     onThread: Color(0xFF07150E),
     branch: Color(0xFFE2A465),
     wash: Color(0xFF1D2B24),
+    branchWash: Color(0xFF33261A),
   );
 
   static StrandColors of(BuildContext c) =>
@@ -309,10 +311,12 @@ class StrandButton extends StatelessWidget {
     super.key,
     required this.label,
     this.icon,
+    this.radius = 18,
     required this.onTap,
   });
   final String label;
   final IconData? icon;
+  final double radius;
   final VoidCallback onTap;
 
   @override
@@ -327,7 +331,7 @@ class StrandButton extends StatelessWidget {
           minimumSize: const Size.fromHeight(60),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(radius),
           ),
           textStyle: strandType(19, weight: 640, height: 1.2),
         ),
@@ -391,47 +395,4 @@ class StrandIconButton extends StatelessWidget {
     constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
     icon: Icon(icon, size: 24, color: StrandColors.of(context).ink),
   );
-}
-
-/// Quick capture entry. The y mark is the action: a thought branches off.
-class StrandCaptureButton extends StatelessWidget {
-  const StrandCaptureButton({
-    super.key,
-    required this.onTap,
-    this.size = 60,
-    this.color,
-  });
-  final VoidCallback onTap;
-  final double size;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = StrandColors.of(context);
-    return PressDip(
-      scale: .95,
-      child: Semantics(
-        button: true,
-        label: context.tr('Capture a thought'),
-        child: Material(
-          color: color ?? c.wash,
-          borderRadius: BorderRadius.circular(18),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: onTap,
-            child: SizedBox.square(
-              dimension: size,
-              child: Center(
-                child: YMark(
-                  size: size / 2,
-                  color: c.thread,
-                  branchColor: c.branch,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

@@ -19,9 +19,18 @@ One line sits at a fixed position on the left and its form carries the state:
 | Slack loop | The time you were away |
 | Tangle with one strand pulled free | Overwhelmed mode |
 
-The line needs care in right-to-left layouts and very long lists. Home-screen widgets are too small for it, so they show only the step and its action.
+The line needs care in right-to-left layouts and very long lists. Home-screen widgets are too small for it, so they show only the step and its actions.
 
 Type is Atkinson Hyperlegible Next, made for the Braille Institute to keep similar letters distinguishable.
+
+## The bottom piece
+
+One floating piece holds the active step, the three places (Today, Agenda, Inbox) and the button that sets a thought aside.
+
+- Everything keeps its position on every screen, so capturing never needs a search. In Settings, only the step and the capture button remain.
+- On Today the step is already in large type, so its row becomes the Resume button.
+- Resume stays the main action. Capture is a softer amber plus, the colour of every branch.
+- It has the same shape on Android and iOS, with each platform's own icons.
 
 ## The snail
 
@@ -48,9 +57,8 @@ One snail, stretched over three pages: the head ("One step at a time"), the back
 - Text and button colour pairs meet a 4.5:1 contrast ratio in both themes.
 - Main screens are checked for labelled tap targets of at least 48 × 48.
 - Custom motion switches off when the system asks for reduced motion. An automated test covers the welcome only.
-- Navigation bar, icons, switches and page transitions follow each platform.
+- Icons, switches and page transitions follow each platform.
 
 ## Not decided yet
 
-- Whether the capture button keeps its small y or gets a symbol of its own.
 - A trademark search for the snail.

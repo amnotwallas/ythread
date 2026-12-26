@@ -210,6 +210,45 @@ void main() {
     expect(find.text('One step at a time'), findsOneWidget);
   });
 
+  testWidgets('the bottom piece keeps its place on every screen', (t) async {
+    final capture = find.bySemanticsLabel('Capture a thought');
+    final places = <Rect>{};
+    for (final route in ['today', 'agenda', 'inbox', 'settings']) {
+      await _open(t, '/$route');
+      places.add(t.getRect(capture.hitTestable().last));
+      await t.pumpWidget(const SizedBox());
+    }
+    expect(places, hasLength(1));
+  });
+
+  testWidgets('the bottom piece moves between places and opens the step', (
+    t,
+  ) async {
+    await _open(t, '/today');
+    await t.tap(find.text('Inbox'));
+    await t.pumpAndSettle();
+    expect(find.text('Reply to Ana about Saturday'), findsOneWidget);
+    await t.tap(find.bySemanticsLabel('Capture a thought'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Call the bank');
+    await t.tap(find.text('Keep it'));
+    await t.pumpAndSettle();
+    expect(find.text('Call the bank').hitTestable(), findsOneWidget);
+    expect(find.bySemanticsLabel('Inbox, 4'), findsOneWidget);
+    await t.tap(find.text('Paused'));
+    await t.pumpAndSettle();
+    expect(find.text('Step done'), findsOneWidget);
+  });
+
+  testWidgets('the last row of a list can be scrolled clear of the piece', (
+    t,
+  ) async {
+    await _open(t, '/agenda', size: const Size(360, 640));
+    await t.drag(find.byType(ListView), const Offset(0, -2000));
+    await t.pumpAndSettle();
+    expect(find.text('Fix the squeaky door').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('the list of all screens needs its debug flag', (t) async {
     await _open(t, '/settings', size: const Size(412, 2000));
     expect(find.text('Import a copy'), findsOneWidget);
@@ -295,6 +334,9 @@ void main() {
         '$n thread on wash': (c.thread, c.wash),
         '$n branch': (c.branch, c.ground),
         '$n button': (c.onThread, c.thread),
+        '$n capture': (c.branch, c.branchWash),
+        '$n badge': (c.raised, c.branch),
+        '$n place': (c.quiet, c.raised),
       },
     };
     final low = {
