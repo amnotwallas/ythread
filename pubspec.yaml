@@ -1,0 +1,30 @@
+name: ythread
+description: "Start tasks, capture distractions, and resume where you left off."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/atkinson_hyperlegible_next/OFL.txt
+    - assets/fonts/mona_sans/OFL.txt
+  fonts:
+    - family: AtkinsonNext
+      fonts:
+        - asset: assets/fonts/atkinson_hyperlegible_next/AtkinsonHyperlegibleNext.ttf
+    - family: MonaSans
+      fonts:
+        - asset: assets/fonts/mona_sans/MonaSans.ttf
