@@ -134,11 +134,10 @@ abstract final class Snail {
 
   /// [grow] runs from 0, asleep in the shell, to 1. [head] is the size of the
   /// head, [shellAt] stretches the body and [tilt] turns the head, in radians.
-  /// Without a [shell] only the body is drawn.
   static void paint(
     Canvas canvas, {
     required Color thread,
-    required Color? shell,
+    required Color shell,
     double shellAt = shellX,
     double grow = 1,
     double head = 1,
@@ -153,14 +152,12 @@ abstract final class Snail {
       ..strokeWidth = width
       ..color = thread;
 
-    if (shell != null) {
-      canvas
-        ..save()
-        ..translate(shellAt, 212.5)
-        ..scale(1 + swell);
-      Snail.shell(canvas, shell);
-      canvas.restore();
-    }
+    canvas
+      ..save()
+      ..translate(shellAt, 212.5)
+      ..scale(1 + swell);
+    Snail.shell(canvas, shell);
+    canvas.restore();
 
     var neck = const Offset(50, 108);
     if (grow >= 1) {

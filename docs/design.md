@@ -39,8 +39,8 @@ Today answers one question: what do I do now? It shows the step, its note, a way
 - "I'm stuck" is the only way out. It offers smaller steps, or switching to an easier task.
 - The snail stands on the thread, as far along as the steps that are done. The stretch is the same for any number of steps, so a long task moves it a little at a time.
 - When a step is done it walks on, slowly, and its trail grows. The next step shows at once; nobody has to wait for it. It goes back only when a step is undone or added, never for being late.
-- Paused, it sleeps in its shell, right where you left it. Running, it looks out.
-- It answers a touch, once. Asleep, it looks around and goes back to sleep; awake, it draws into its shell and comes out again. It starts nothing and rewards nothing, and with reduced motion it changes place without moving.
+- Paused, it sleeps in its shell, right where you left it. Running, it is out with its head up.
+- It answers a touch, once. Asleep, it puts its head out and goes back to sleep; awake, it draws into its shell and comes out again. It starts nothing and rewards nothing, and with reduced motion it changes place without moving.
 - It keeps the same ground whatever the step says. On short screens, or with large text, Today scrolls and the main action stays in view.
 - A finished task leaves one suggestion, not a list.
 - "Step done" takes the place of Resume, so a tap right after another is ignored, and a finished step can be undone.
@@ -78,6 +78,8 @@ Today, Agenda and Inbox are three stretches of one thread, so the thread stays a
 ## The snail
 
 Snails take their time. The head is a y and the shell is a wound thread. The launcher icon is the snail alone; in the name, the word rides on its back. Files are in [logo](logo), with a simpler drawing for sizes up to 48 px.
+
+It is drawn in two ways. Where the app introduces itself (icon, loading, welcome) it is the logo. Where it keeps you company (Today, Agenda) it has the same shell and a body of its own, with a tail, a foot and two horns. The two are never on screen at once.
 
 ## Loading
 

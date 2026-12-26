@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../prototype/motion.dart';
 import 'strand_arrive.dart';
+import 'strand_live_snail.dart';
 import 'strand_opening.dart';
-import 'strand_snail.dart';
 import 'strand_style.dart';
 
 /// Done is taut, now is thick and what is still ahead hangs loose.
@@ -392,16 +392,16 @@ class _RowPainter extends CustomPainter {
       case Knot.snail:
         canvas
           ..save()
-          ..translate(at.dx, at.dy)
+          // Its foot covers the thread.
+          ..translate(at.dx - thin / 2, at.dy)
           ..rotate(math.pi / 2)
           ..scale(-shell, shell)
-          ..translate(-Snail.shellX, -212.5);
-        Snail.paint(
+          ..translate(-LiveSnail.shellX, -LiveSnail.ground);
+        LiveSnail.paint(
           canvas,
           thread: c.thread,
           shell: (arrive?.shellAway ?? false) ? null : c.branch,
-          grow: 0,
-          head: 0,
+          mood: (out: 0, low: 0, horns: 0, look: 0, swell: 0, roll: 0),
         );
         canvas.restore();
       case Knot.time:

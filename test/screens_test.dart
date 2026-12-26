@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ythread/app.dart';
 import 'package:ythread/directions/strand/strand_arrive.dart';
+import 'package:ythread/directions/strand/strand_live_snail.dart';
 import 'package:ythread/directions/strand/strand_snail_path.dart';
 import 'package:ythread/directions/strand/strand_style.dart';
 import 'package:ythread/prototype/review_home.dart';
@@ -446,17 +447,17 @@ void main() {
     testWidgets('looks out when touched asleep, and starts nothing', (t) async {
       for (final size in [const Size(412, 915), const Size(800, 1200)]) {
         await _open(t, '/today', size: size);
-        expect(pose(t).head, 0);
+        expect(pose(t).out, 0);
         await t.tapAt(snail(t).center);
         await after(t, 1300);
-        expect(pose(t).head, closeTo(.4, .01), reason: '$size');
-        expect(pose(t).tilt, lessThan(-.2));
+        expect(pose(t).out, closeTo(.36, .01), reason: '$size');
+        expect(pose(t).horns, greaterThan(.7));
         // A second tap neither restarts nor hurries it.
         await t.tapAt(snail(t).center);
-        await after(t, 1000);
-        expect(pose(t).tilt, greaterThan(.2));
+        await after(t, 500);
+        expect(pose(t).look, greaterThan(.2));
         await t.pumpAndSettle();
-        expect(pose(t).head, 0);
+        expect(pose(t).out, 0);
         expect(find.text('Resume'), findsOneWidget);
         await t.pumpWidget(const SizedBox());
       }
@@ -468,12 +469,13 @@ void main() {
       await _open(t, '/today');
       await t.tap(find.text('Resume'));
       await t.pumpAndSettle();
-      expect(pose(t).grow, 1);
+      expect(pose(t).out, 1);
       await t.tapAt(snail(t).center);
-      await after(t, 900);
-      expect(pose(t).grow, 0);
+      await after(t, 1350);
+      expect(pose(t).out, 0);
+      expect(pose(t).horns, 0);
       await t.pumpAndSettle();
-      expect(pose(t).grow, 1);
+      expect(pose(t).out, 1);
       await t.tap(find.text('I’m stuck'));
       await t.pumpAndSettle();
       await t.tap(find.text('Stand up and walk to the shelf'));
@@ -481,10 +483,10 @@ void main() {
       final before = snail(t);
       await t.tap(find.text('Step done'));
       await after(t, 620);
-      expect(pose(t).tilt, closeTo(-.27, .01));
+      expect(pose(t).look, closeTo(-.28, .01));
       expect(snail(t), before);
       await t.pumpAndSettle();
-      expect(pose(t).tilt, 0);
+      expect(pose(t).look, 0);
       await after(t, 6000);
     });
 
@@ -496,12 +498,13 @@ void main() {
       await t.tap(find.text('Resume'));
       await t.pump();
       // It carries on from the same pose, without a jump.
-      expect(pose(t).head, closeTo(before.head, .01));
-      expect(pose(t).tilt, closeTo(before.tilt, .01));
+      expect(pose(t).out, closeTo(before.out, .01));
+      expect(pose(t).horns, closeTo(before.horns, .01));
+      expect(pose(t).look, closeTo(before.look, .01));
       expect(find.text('Step done'), findsOneWidget);
       await t.pumpAndSettle();
-      expect(pose(t).grow, 1);
-      expect(pose(t).tilt, 0);
+      expect(pose(t).out, 1);
+      expect(pose(t).look, 0);
     });
 
     testWidgets('moves on with each step, and back when undone', (t) async {
@@ -511,7 +514,8 @@ void main() {
       final start = snail(t);
       await t.tap(find.text('Step done'));
       await after(t, 1500);
-      // The front leads and the shell follows.
+      // It reaches forward: the front leads and the shell follows.
+      expect(pose(t).low, greaterThan(.7));
       expect(painter(t).place.front, greaterThan(painter(t).place.shell));
       expect(snail(t).left, greaterThan(start.left));
       await t.pump(const Duration(seconds: 4));
@@ -533,15 +537,15 @@ void main() {
         await t.tap(find.text('Step done'));
         await after(t, i == 2 ? 2800 : 5000);
       }
-      expect(pose(t).grow, 1);
+      expect(pose(t).out, 1);
       await t.pumpAndSettle();
-      expect(pose(t).grow, 0);
+      expect(pose(t).out, 0);
       expect(painter(t).place.front, 1);
       expect(snail(t).bottom, ground);
       await t.tap(find.text('Start'));
       await t.pumpAndSettle();
       expect(painter(t).place.front, 0);
-      expect(pose(t).grow, 1);
+      expect(pose(t).out, 1);
     });
 
     testWidgets('stays still with reduced motion', (t) async {
@@ -550,10 +554,10 @@ void main() {
       await _open(t, '/today');
       await t.tapAt(snail(t).center);
       await after(t, 1300);
-      expect(pose(t).head, 0);
+      expect(pose(t).out, 0);
       await t.tap(find.text('Resume'));
       await t.pump();
-      expect(pose(t).grow, 1);
+      expect(pose(t).out, 1);
       await after(t, 1000);
       await t.tap(find.text('Step done'));
       await t.pump();

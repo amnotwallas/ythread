@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'strand_live_snail.dart';
 import 'strand_opening.dart';
 import 'strand_snail.dart';
 import 'strand_style.dart';
@@ -127,7 +128,9 @@ class ShellFlightPainter extends CustomPainter {
       ..save()
       ..translate(spot.position.dx, spot.position.dy)
       ..rotate(math.atan2(spot.vector.dy, spot.vector.dx))
-      ..scale(-scale, scale);
+      ..scale(-scale, scale)
+      // On the way it comes down to the thread.
+      ..translate(0, -mix(LiveSnail.back, 10, math.sin(math.pi * at)));
     Snail.shell(canvas, c.branch);
     canvas.restore();
   }
