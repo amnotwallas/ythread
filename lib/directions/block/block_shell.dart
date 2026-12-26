@@ -112,12 +112,15 @@ class _BlockShellState extends State<BlockShell> {
             children: [
               Positioned.fill(
                 bottom: (tab == 0 ? half : barHeight) + nav,
-                child: AnimatedSwitcher(
-                  duration: motion(context, Motion.swap),
-                  switchInCurve: Motion.ease,
-                  child: KeyedSubtree(
-                    key: ValueKey(tab),
-                    child: const [_Today(), _Agenda(), _Inbox()][tab],
+                child: ExcludeSemantics(
+                  excluding: focus,
+                  child: AnimatedSwitcher(
+                    duration: motion(context, Motion.swap),
+                    switchInCurve: Motion.ease,
+                    child: KeyedSubtree(
+                      key: ValueKey(tab),
+                      child: const [_Today(), _Agenda(), _Inbox()][tab],
+                    ),
                   ),
                 ),
               ),

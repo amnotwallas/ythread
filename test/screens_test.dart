@@ -109,6 +109,19 @@ void main() {
     });
   }
 
+  testWidgets('b: focus hides the screen behind it from screen readers', (
+    t,
+  ) async {
+    final handle = t.ensureSemantics();
+    await _open(t, '/b/today');
+    expect(find.bySemanticsLabel('Too much right now?'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await _open(t, '/b/focus');
+    expect(find.bySemanticsLabel('Step done'), findsOneWidget);
+    expect(find.bySemanticsLabel('Too much right now?'), findsNothing);
+    handle.dispose();
+  });
+
   test('text colours reach WCAG AA', () {
     final pairs = <String, (Color, Color)>{
       for (final (n, c) in [
