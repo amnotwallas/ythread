@@ -47,24 +47,75 @@ abstract final class Snail {
   /// Middle of the sleeping snail.
   static const asleepX = 170.0;
 
-  /// [neck] is how far the body has thickened towards the head, from 0 to 1.
-  static Path _body(double end, [double neck = 1]) {
-    double y(double v) => 201.5 + (v - 201.5) * neck;
-    return Path()
-      ..moveTo(34.5, 108)
-      ..lineTo(34.5, 170)
-      ..cubicTo(34.5, 204, 53.5, bottom, 88.5, bottom)
-      ..lineTo(end, bottom)
-      ..arcToPoint(
-        Offset(end, 201.5),
-        radius: const Radius.circular(11),
-        clockwise: false,
-      )
-      ..lineTo(160, 201.5)
-      ..cubicTo(134, 201.5, 116, y(196.1), 98, y(193.5))
-      ..cubicTo(80, y(190.9), 65.5, 183.5, 65.5, 164.5)
-      ..lineTo(65.5, 108)
-      ..close();
+  static Path _body(double end) => Path()
+    ..moveTo(34.5, 108)
+    ..lineTo(34.5, 170)
+    ..cubicTo(34.5, 204, 53.5, bottom, 88.5, bottom)
+    ..lineTo(end, bottom)
+    ..arcToPoint(
+      Offset(end, 201.5),
+      radius: const Radius.circular(11),
+      clockwise: false,
+    )
+    ..lineTo(160, 201.5)
+    ..cubicTo(134, 201.5, 116, 196.1, 98, 193.5)
+    ..cubicTo(80, 190.9, 65.5, 183.5, 65.5, 164.5)
+    ..lineTo(65.5, 108)
+    ..close();
+
+  /// Along the spine, how far the finished body reaches on each side.
+  static final List<
+    ({double at, Offset point, Offset side, double a, double b})
+  >
+  _reach = () {
+    final body = _body(244);
+    return [
+      for (var at = 0.0; at < _spine.length; at += 1.5)
+        () {
+          final t = _spine.getTangentForOffset(at)!;
+          final side = Offset(-t.vector.dy, t.vector.dx);
+          double reach(int way) {
+            var inside = 4.0, outside = 30.0;
+            for (var i = 0; i < 10; i++) {
+              final d = (inside + outside) / 2;
+              final p = t.position + side * (d * way);
+              body.contains(Offset(p.dx, math.max(p.dy, 108.2)))
+                  ? inside = d
+                  : outside = d;
+            }
+            return inside;
+          }
+
+          return (
+            at: at,
+            point: t.position,
+            side: side,
+            a: reach(1),
+            b: reach(-1),
+          );
+        }(),
+    ];
+  }();
+
+  /// The body grown to [length] of its spine. It narrows to a round [tip], so
+  /// no frame shows a cut, and fills out as [grow] rises from the sleeping
+  /// pose, which has to match the launch screens.
+  static Path _grown(double length, double tip, double grow) {
+    final left = <Offset>[], right = <Offset>[];
+    void add(Offset p, List<Offset> to) =>
+        to.add(Offset(p.dx, math.min(p.dy, bottom)));
+    final full = Curves.easeInOut.transform(_span(grow, 0, .35));
+    for (final r in _reach) {
+      if (r.at > length) break;
+      final w = full * Curves.easeInOut.transform(_span(length - r.at, 0, 70));
+      add(r.point + r.side * (tip + (r.a - tip) * w), left);
+      add(r.point - r.side * (tip + (r.b - tip) * w), right);
+    }
+    final end = _spine.getTangentForOffset(length)!;
+    final side = Offset(-end.vector.dy, end.vector.dx);
+    add(end.position + side * tip, left);
+    add(end.position - side * tip, right);
+    return Path()..addPolygon([...left, ...right.reversed], true);
   }
 
   static double _span(double t, double from, double to) =>
@@ -83,13 +134,12 @@ abstract final class Snail {
     double swell = 0,
   }) {
     final fill = Paint()..color = thread;
-    Paint line(double width, [Color? color, StrokeCap cap = StrokeCap.round]) =>
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeCap = cap
-          ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = width
-          ..color = color ?? thread;
+    Paint line(double width, [Color? color]) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = width
+      ..color = color ?? thread;
 
     canvas
       ..save()
@@ -105,29 +155,19 @@ abstract final class Snail {
       final length = _asleep + (_spine.length - _asleep) * grow;
       final part = length / _spine.length;
       final tip = _spine.getTangentForOffset(length)!.position;
-      final thick = _span(part, .74, .9);
-      final grown = _spine.extractPath(0, length);
-      const bounds = Rect.fromLTRB(-20, 60, 300, 260);
-      const opaque = Color(0xFF000000);
+      final round = 11 + 4.5 * _span(part, .74, .9);
       canvas
-        ..saveLayer(bounds, Paint())
-        ..drawPath(_body(shellAt + tail, _span(grow, .2, .9)), fill)
-        ..saveLayer(bounds, Paint()..blendMode = BlendMode.dstIn)
-        ..drawPath(grown, line(60, opaque, StrokeCap.butt))
-        ..drawRect(
-          const Rect.fromLTRB(200, 180, 270, 240),
-          Paint()..color = opaque,
+        ..drawPath(_grown(length, round, grow), fill)
+        ..drawLine(
+          const Offset(244, 212.5),
+          Offset(shellAt + tail, 212.5),
+          line(22),
         )
-        ..restore()
-        ..restore()
-        ..drawPath(grown, line(22))
-        ..drawCircle(tip, 11 + 4.5 * thick, fill);
-      if (part > .74) {
-        canvas.drawPath(
-          _spine.extractPath(_spine.length * .74, length),
-          line(22 + 9 * thick, null, StrokeCap.butt),
-        );
-      }
+        ..drawCircle(Offset(shellAt + tail, 212.5), 11, fill)
+        ..save()
+        ..clipRect(const Rect.fromLTRB(-50, -50, 350, bottom))
+        ..drawCircle(tip, round, fill)
+        ..restore();
       // The head rides on the end of the body as it grows.
       neck = Offset.lerp(
         Offset(tip.dx, math.min(tip.dy - 4, 223 - 16 * head)),
