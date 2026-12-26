@@ -8,6 +8,7 @@ import 'strand_icons.dart';
 import 'strand_settings.dart';
 import 'strand_style.dart';
 import 'strand_today.dart';
+import 'strand_today_snail.dart';
 
 class StrandShell extends StatefulWidget {
   const StrandShell({super.key, this.tab = 0});
@@ -19,22 +20,29 @@ class StrandShell extends StatefulWidget {
 
 class _StrandShellState extends State<StrandShell> {
   late int tab = widget.tab;
+  final touch = SnailTouch();
 
   void _go(int to) => setState(() => tab = to);
+
+  @override
+  void dispose() {
+    touch.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true,
       resizeToAvoidBottomInset: false,
-      bottomNavigationBar: StrandDock(index: tab, onSelect: _go),
+      bottomNavigationBar: StrandDock(index: tab, onSelect: _go, touch: touch),
       body: AnimatedSwitcher(
         duration: motion(context, Motion.swap),
         switchInCurve: Motion.ease,
         child: KeyedSubtree(
           key: ValueKey(tab),
           child: switch (tab) {
-            0 => StrandToday(openAgenda: () => _go(1)),
+            0 => StrandToday(openAgenda: () => _go(1), onSnail: touch.call),
             1 => _Agenda(openToday: () => _go(0)),
             _ => const _Inbox(),
           },

@@ -9,24 +9,29 @@ import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
 import 'strand_flow.dart';
 import 'strand_icons.dart';
-import 'strand_opening.dart';
-import 'strand_snail.dart';
 import 'strand_style.dart';
+import 'strand_today_snail.dart';
 
 /// The one piece at the bottom of the app: the step you are on, the three
 /// places, and a way to set a thought aside. Each keeps its position, so the
 /// hand learns it once.
 class StrandDock extends StatelessWidget {
-  const StrandDock({super.key, required this.index, required this.onSelect});
+  const StrandDock({
+    super.key,
+    required this.index,
+    required this.onSelect,
+    required this.touch,
+  });
 
   final int index;
   final ValueChanged<int> onSelect;
+  final SnailTouch touch;
 
   /// Room over the piece, where lists fade out.
   static const above = 14.0;
-  static const snailHeight = Snail.height * _snail;
+  static const side = 12.0;
+  static const maxWidth = 560.0;
 
-  static const _snail = .37;
   static const _row = 60.0;
   static const _pad = 8.0;
   static const _outer = 30.0;
@@ -63,15 +68,15 @@ class StrandDock extends StatelessWidget {
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(
-            12,
+            side,
             above,
-            12,
+            side,
             math.max(12, inset + (isIOS(context) ? -8 : 2)),
           ),
           child: Center(
             heightFactor: 1,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+              constraints: const BoxConstraints(maxWidth: maxWidth),
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -115,13 +120,17 @@ class StrandDock extends StatelessWidget {
                     ),
                   ),
                   Positioned(
-                    right: 40,
-                    top: -snailHeight,
+                    right: TodaySnail.right,
+                    top: -TodaySnail.height,
                     child: IgnorePointer(
                       child: AnimatedOpacity(
                         opacity: index == 0 ? 1 : 0,
                         duration: motion(context, Motion.swap),
-                        child: _Snail(awake: s.running),
+                        child: TodaySnail(
+                          awake: s.running,
+                          step: s.undo,
+                          touch: touch,
+                        ),
                       ),
                     ),
                   ),
@@ -294,65 +303,6 @@ class _Step extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Asleep in its shell while the task is paused, looking out while it runs.
-class _Snail extends StatefulWidget {
-  const _Snail({required this.awake});
-  final bool awake;
-
-  @override
-  State<_Snail> createState() => _SnailState();
-}
-
-class _SnailState extends State<_Snail> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-    reverseDuration: const Duration(milliseconds: 700),
-    value: widget.awake ? 1 : 0,
-  );
-
-  @override
-  void didUpdateWidget(_Snail old) {
-    super.didUpdateWidget(old);
-    if (old.awake == widget.awake) return;
-    if (reduceMotion(context)) {
-      _c.value = widget.awake ? 1 : 0;
-    } else {
-      widget.awake ? _c.forward() : _c.reverse();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _c,
-    builder: (context, _) => CustomPaint(
-      size: const Size(Snail.width * StrandDock._snail, StrandDock.snailHeight),
-      painter: SnailPainter(
-        StrandColors.of(context),
-        SnailPose(
-          x: 0,
-          ground: StrandDock.snailHeight,
-          scale: StrandDock._snail,
-          shellAt: Snail.shellX,
-          grow: travel.transform(span(_c.value, .3, 1)),
-          head: mix(
-            .36 * pop(span(_c.value, 0, .35)),
-            1,
-            pop(span(_c.value, .35, 1)),
-          ),
-        ),
-        nameOpacity: 0,
-      ),
-    ),
-  );
 }
 
 class _Places extends StatelessWidget {

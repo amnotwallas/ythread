@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 /// "remove animations" setting is respected.
 abstract final class Motion {
   static const ease = Cubic(0.22, 1, 0.36, 1);
+
+  /// For the snail. Starts and ends at rest and never overshoots.
+  static const calm = Cubic(.45, .05, .4, 1);
   static const press = Duration(milliseconds: 80);
   static const release = Duration(milliseconds: 150);
   static const swap = Duration(milliseconds: 250);

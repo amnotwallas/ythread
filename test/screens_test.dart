@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ythread/app.dart';
+import 'package:ythread/directions/strand/strand_opening.dart';
 import 'package:ythread/directions/strand/strand_style.dart';
+import 'package:ythread/directions/strand/strand_today_snail.dart';
 import 'package:ythread/prototype/review_home.dart';
 import 'package:ythread/prototype/strings.dart';
 
@@ -354,6 +356,91 @@ void main() {
     await t.tap(find.text('Check which documents are needed'));
     await t.pumpAndSettle();
     expect(find.text('Renew passport, 1 of 4'), findsOneWidget);
+  });
+
+  group('the snail on Today', () {
+    final snail = find.byType(TodaySnail);
+    SnailPose pose(WidgetTester t) =>
+        (t
+                    .widget<CustomPaint>(
+                      find.descendant(
+                        of: snail,
+                        matching: find.byType(CustomPaint),
+                      ),
+                    )
+                    .painter!
+                as SnailPainter)
+            .p;
+    Future<void> after(WidgetTester t, int ms) async {
+      await t.pump();
+      await t.pump(Duration(milliseconds: ms));
+    }
+
+    testWidgets('looks out when touched asleep, and starts nothing', (t) async {
+      for (final size in [const Size(412, 915), const Size(800, 1200)]) {
+        await _open(t, '/today', size: size);
+        expect(pose(t).head, 0);
+        await t.tapAt(t.getCenter(snail));
+        await after(t, 1300);
+        expect(pose(t).head, closeTo(.4, .01), reason: '$size');
+        expect(pose(t).tilt, lessThan(-.2));
+        // A second tap neither restarts nor hurries it.
+        await t.tapAt(t.getCenter(snail));
+        await after(t, 1000);
+        expect(pose(t).tilt, greaterThan(.2));
+        await t.pumpAndSettle();
+        expect(pose(t).head, 0);
+        expect(find.text('Resume'), findsOneWidget);
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('hides when touched awake, and nods at a step', (t) async {
+      await _open(t, '/today');
+      await t.tap(find.text('Resume'));
+      await t.pumpAndSettle();
+      expect(pose(t).grow, 1);
+      await t.tapAt(t.getCenter(snail));
+      await after(t, 900);
+      expect(pose(t).grow, 0);
+      await t.pumpAndSettle();
+      expect(pose(t).grow, 1);
+      await t.tap(find.text('Step done'));
+      await after(t, 620);
+      expect(pose(t).tilt, closeTo(-.27, .01));
+      await t.pumpAndSettle();
+      expect(pose(t).tilt, 0);
+      await after(t, 6000);
+    });
+
+    testWidgets('leaves a gesture when a button is pressed', (t) async {
+      await _open(t, '/today');
+      await t.tapAt(t.getCenter(snail));
+      await after(t, 1300);
+      final before = pose(t);
+      await t.tap(find.text('Resume'));
+      await t.pump();
+      // It carries on from the same pose, without a jump.
+      expect(pose(t).head, closeTo(before.head, .01));
+      expect(pose(t).tilt, closeTo(before.tilt, .01));
+      expect(find.text('Step done'), findsOneWidget);
+      await t.pumpAndSettle();
+      expect(pose(t).grow, 1);
+      expect(pose(t).tilt, 0);
+    });
+
+    testWidgets('stays still with reduced motion', (t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      await _open(t, '/today');
+      await t.tapAt(t.getCenter(snail));
+      await after(t, 1300);
+      expect(pose(t).head, 0);
+      await t.tap(find.text('Resume'));
+      await t.pump();
+      expect(pose(t).grow, 1);
+      await after(t, 1000);
+    });
   });
 
   testWidgets('the last row of a list can be scrolled clear of the piece', (

@@ -31,6 +31,7 @@ Today answers one question: what do I do now? It shows the step, its note, a way
 - "2 of 4" replaces the list of steps. Tapping it opens the list, where any step can be marked or unmarked.
 - "I'm stuck" is the only way out. It offers smaller steps, or switching to an easier task.
 - The snail says whether the task is paused or running: asleep in its shell, or looking out.
+- It answers a touch, once and slowly. Asleep, it looks around and goes back to sleep; awake, it draws into its shell and comes out again. It nods when a step is done. It never moves by itself, starts nothing and rewards nothing, and it keeps still with reduced motion.
 - A finished task leaves one suggestion, not a list.
 - "Step done" takes the place of Resume, so a tap right after another is ignored, and a finished step can be undone.
 

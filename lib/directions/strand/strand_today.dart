@@ -10,11 +10,16 @@ import 'strand_dock.dart';
 import 'strand_flow.dart';
 import 'strand_shell.dart';
 import 'strand_style.dart';
+import 'strand_today_snail.dart';
 
 /// Answers one question: what do I do now? The dock below carries the action.
 class StrandToday extends StatefulWidget {
-  const StrandToday({super.key, required this.openAgenda});
-  final VoidCallback openAgenda;
+  const StrandToday({
+    super.key,
+    required this.openAgenda,
+    required this.onSnail,
+  });
+  final VoidCallback openAgenda, onSnail;
 
   @override
   State<StrandToday> createState() => _StrandTodayState();
@@ -86,23 +91,51 @@ class _StrandTodayState extends State<StrandToday> {
           ),
         ),
         // Kept free for the snail, so nothing ever passes behind it.
-        _Ahead(
-          height: StrandDock.snailHeight + StrandDock.above,
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: Visibility(
-              visible: _undo,
-              maintainSize: true,
-              maintainAnimation: true,
-              maintainState: true,
-              child: StrandTextButton(
-                label: context.tr('Undo'),
-                color: StrandColors.of(context).thread,
-                align: Alignment.centerLeft,
-                onTap: () => s.undo?.call(),
+        Stack(
+          children: [
+            _Ahead(
+              height: TodaySnail.height + StrandDock.above,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: Visibility(
+                  visible: _undo,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: StrandTextButton(
+                    label: context.tr('Undo'),
+                    color: StrandColors.of(context).thread,
+                    align: Alignment.centerLeft,
+                    onTap: () => s.undo?.call(),
+                  ),
+                ),
               ),
             ),
-          ),
+            Positioned.fill(
+              bottom: StrandDock.above,
+              child: Center(
+                child: Container(
+                  constraints: const BoxConstraints(
+                    maxWidth: StrandDock.maxWidth + 2 * StrandDock.side,
+                  ),
+                  alignment: Alignment.bottomRight,
+                  padding: const EdgeInsets.only(
+                    right: StrandDock.side + TodaySnail.right,
+                  ),
+                  // A small answer, not an action, so screen readers skip it.
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    excludeFromSemantics: true,
+                    onTap: widget.onSnail,
+                    child: const SizedBox(
+                      width: TodaySnail.width,
+                      height: TodaySnail.height,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
         SizedBox(
           height: MediaQuery.paddingOf(context).bottom - StrandDock.above,
