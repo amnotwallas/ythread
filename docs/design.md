@@ -8,13 +8,13 @@
 
 ## The thread
 
-The thread is the path of the snail. Behind it is the trail it left, which is what you have done; ahead is loose thread it has not reached. It runs down the left of every screen and its form carries the state, with the same meaning everywhere:
+The thread is the path of the snail. Behind it is the trail it left, in green, which is what you have done; ahead is loose gray thread it has not reached. So Agenda and a task nobody has started have no green thread. It runs down the left of every screen and its form carries the state, with the same meaning everywhere:
 
 | Form | Meaning |
 | --- | --- |
-| Taut | Done |
+| Taut, in green | Done |
 | Snail | Where you are |
-| Loose, with a loop | Still ahead |
+| Loose, in gray, with a loop | Still ahead |
 | Knot | A task or step that is done: its loop pulled tight |
 | Clock | Something with an hour, or a reminder to come |
 | Bell | A reminder that came |
@@ -23,7 +23,7 @@ The thread is the path of the snail. Behind it is the trail it left, which is wh
 | Tangle with one strand pulled free | Overwhelmed mode |
 
 - No two loops are alike, but a task always keeps its own. The shape means nothing by itself.
-- Only overwhelmed mode shows a tangle, drawn with the same thread and round loops as the rest. Everywhere else the thread can be followed at a glance, so that opening the app never looks like a problem.
+- Only overwhelmed mode shows a tangle, drawn with the same thread and round loops as the rest. Everywhere else the thread can be followed at a glance, so that opening the app never looks like a problem. Its free strand is not green, because the snail has not walked it yet.
 - It moves only in answer to something: a loop tightens, the ball unwinds, the snail walks on.
 
 The line needs care in right-to-left layouts and very long lists. Home-screen widgets are too small for it, so they show only the step and its actions.

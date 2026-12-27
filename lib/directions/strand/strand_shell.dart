@@ -151,7 +151,7 @@ class _StrandShellState extends State<StrandShell>
                   0 => s.date,
                   1 => 'Agenda',
                   _ => 'Reminders',
-                }),
+                }, walked: tab == 0),
                 Expanded(
                   child: Stack(
                     children: [
@@ -173,11 +173,24 @@ class _StrandShellState extends State<StrandShell>
 }
 
 class StrandHeader extends StatelessWidget {
-  const StrandHeader(this.title, {super.key});
+  const StrandHeader(this.title, {super.key, required this.walked});
   final String title;
 
+  /// Whether the snail came this way.
+  final bool walked;
+
   @override
-  Widget build(BuildContext context) => OnThread(
+  Widget build(BuildContext context) {
+    final c = StrandColors.of(context);
+    return TweenAnimationBuilder(
+      tween: ColorTween(end: walked ? c.thread : c.loose),
+      duration: motion(context, Motion.swap),
+      builder: (context, tone, _) => _build(context, tone),
+    );
+  }
+
+  Widget _build(BuildContext context, Color? tone) => OnThread(
+    tone: tone,
     from: MediaQuery.viewPaddingOf(context).top + 6,
     padding: EdgeInsets.fromLTRB(
       hang,

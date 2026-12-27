@@ -27,7 +27,7 @@ class StrandColors {
   final Color ground, raised, ink, quiet, rule;
   final Color branch, wash, branchWash;
 
-  /// The way walked and the snail. For drawing, not for text.
+  /// The snail and the way it has walked. For drawing, not for text.
   final Color thread;
 
   /// The fill of the main button, and what is written on it.
@@ -43,7 +43,8 @@ class StrandColors {
   /// The edge of a piece that floats. In the dark theme its tone is enough.
   final Color rim;
 
-  /// Thread that is still ahead. For lines only, never for text.
+  /// Thread the snail has not reached, so it has no colour yet. For lines only,
+  /// never for text.
   final Color loose;
 
   static const light = StrandColors._(
@@ -53,7 +54,7 @@ class StrandColors {
     quiet: Color(0xFF55635C),
     rule: Color(0xFFD5DDD8),
     thread: Color(0xFF1C6A4A),
-    loose: Color(0xFF5B8C74),
+    loose: Color(0xFF7F8783),
     action: Color(0xFF1C6A4A),
     onAction: Color(0xFFFFFFFF),
     mark: Color(0xFF1C6A4A),
@@ -71,7 +72,7 @@ class StrandColors {
     quiet: Color(0xFFA6ACA9),
     rule: Color(0xFF363A38),
     thread: Color(0xFF2FA36F),
-    loose: Color(0xFF5E8E78),
+    loose: Color(0xFF7D8481),
     action: Color(0xFF1D7A50),
     onAction: Color(0xFFFFFFFF),
     mark: Color(0xFFDDE1DF),

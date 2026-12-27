@@ -32,9 +32,8 @@ class StrandTask extends StatelessWidget {
     final pad = MediaQuery.viewPaddingOf(context);
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     final steps = item.steps;
-    final begun = (steps.firstOrNull?.done ?? false)
-        ? Strand.done
-        : Strand.ahead;
+    final walked = steps.firstOrNull?.done ?? item.done;
+    final begun = walked ? Strand.done : Strand.ahead;
     final here = s.busy && item == s.current;
 
     void close([VoidCallback? then]) {
@@ -47,6 +46,7 @@ class StrandTask extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           OnThread(
+            tone: walked ? null : c.loose,
             from: pad.top + 6,
             padding: EdgeInsets.fromLTRB(hang, pad.top + 8, 8, 0),
             child: Row(
@@ -262,7 +262,7 @@ class _AddStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final last = item.steps.lastOrNull;
     return OnThread(
-      above: last?.done ?? false ? Strand.done : Strand.ahead,
+      above: last?.done ?? item.done ? Strand.done : Strand.ahead,
       below: Strand.none,
       knotY: StrandAddStep.middle(context),
       before: last?.text,

@@ -118,7 +118,7 @@ class _CaptureSheetState extends State<_CaptureSheet> {
                 children: [
                   // The step stays in sight while something else is written down.
                   CustomPaint(
-                    painter: _RowThread(c),
+                    painter: _RowThread(s.busy ? c.thread : c.loose),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(hang, 18, edge, 14),
                       child: Text(
@@ -132,7 +132,7 @@ class _CaptureSheetState extends State<_CaptureSheet> {
                   Focus(
                     focusNode: _writing,
                     child: CustomPaint(
-                      painter: _RowThread(c),
+                      painter: _RowThread(s.busy ? c.thread : c.loose),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: _words(context, c),
@@ -266,17 +266,17 @@ class _CaptureSheetState extends State<_CaptureSheet> {
 }
 
 class _RowThread extends CustomPainter {
-  _RowThread(this.c);
-  final StrandColors c;
+  _RowThread(this.color);
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) => canvas.drawRect(
     Rect.fromLTWH(threadX - 1.25, 0, 2.5, size.height),
-    Paint()..color = c.thread,
+    Paint()..color = color,
   );
 
   @override
-  bool shouldRepaint(_RowThread o) => o.c != c;
+  bool shouldRepaint(_RowThread o) => o.color != color;
 }
 
 /// What is being written hangs from a strand of its own.

@@ -24,7 +24,7 @@ class Arrive extends InheritedWidget {
   static const _looksOut = (from: .3, to: .8);
   static const detour = .17;
 
-  /// The thread is the same in every place down to here.
+  /// The thread has the same shape in every place down to here.
   static const _shared = 190.0;
 
   static Arrive? of(BuildContext context) =>

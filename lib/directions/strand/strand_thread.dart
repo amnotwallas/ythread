@@ -346,6 +346,7 @@ class OnThread extends StatelessWidget {
     this.knot = Knot.none,
     this.knotY = 0,
     this.from = 0,
+    this.tone,
     this.seed = '',
     this.turn,
     this.before,
@@ -362,6 +363,9 @@ class OnThread extends StatelessWidget {
 
   /// Where the thread begins, for rows that sit under the status bar.
   final double from;
+
+  /// The colour of a taut stretch the snail has not walked.
+  final Color? tone;
 
   /// Gives a loose thread its shape.
   final String seed;
@@ -477,7 +481,7 @@ class _RowPainter extends CustomPainter {
       canvas.drawCircle(
         Offset(threadX, from),
         thin / 2,
-        Paint()..color = c.thread,
+        Paint()..color = row.tone ?? c.thread,
       );
     }
     if (knot == Knot.ahead ||
@@ -639,7 +643,7 @@ class _RowPainter extends CustomPainter {
       case Strand.done:
         canvas.drawRect(
           Rect.fromLTRB(threadX - thin / 2, y0, threadX + thin / 2, y1),
-          Paint()..color = c.thread,
+          Paint()..color = row.tone ?? c.thread,
         );
       case Strand.ahead:
         _loose(canvas, size, y0, y1);
@@ -652,6 +656,7 @@ class _RowPainter extends CustomPainter {
       o.arrive != arrive ||
       o.height != height ||
       o.row.lag != row.lag ||
+      o.row.tone != row.tone ||
       o.tied != tied ||
       o.out != out ||
       o.row.above != row.above ||

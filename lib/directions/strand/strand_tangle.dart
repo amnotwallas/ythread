@@ -91,6 +91,7 @@ class _StrandOverwhelmedState extends State<StrandOverwhelmed>
           Expanded(
             flex: 6,
             child: OnThread(
+              tone: c.ink,
               padding: const EdgeInsets.fromLTRB(hang, 24, edge, 24),
               child: SingleChildScrollView(
                 child: Column(
@@ -260,13 +261,13 @@ class _TanglePainter extends CustomPainter {
     if (turn > 0 && t < .3) {
       free[(turn - 1) % free.length].paint(
         canvas,
-        c.thread.withValues(alpha: 1 - t / .3),
+        c.ink.withValues(alpha: 1 - t / .3),
         c.ground,
       );
     }
     free[turn % free.length].paint(
       canvas,
-      c.thread,
+      c.ink,
       c.ground,
       shown: Motion.calm.transform(t),
       over: true,
