@@ -113,13 +113,16 @@ class StrandTheme extends StatelessWidget {
   const StrandTheme({super.key, required this.child});
   final Widget child;
 
+  /// Made once for each theme of the app.
+  static final _made = Expando<ThemeData>();
+
   @override
   Widget build(BuildContext context) {
     final base = Theme.of(context);
     final c = StrandColors.of(context);
     final dark = base.brightness == Brightness.dark;
     return Theme(
-      data: base.copyWith(
+      data: _made[base] ??= base.copyWith(
         scaffoldBackgroundColor: c.ground,
         // Material would tint plain text with a colour of its own.
         textTheme: base.textTheme.apply(bodyColor: c.ink, displayColor: c.ink),

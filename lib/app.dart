@@ -20,6 +20,35 @@ class PrototypeApp extends StatefulWidget {
 
 class _PrototypeAppState extends State<PrototypeApp> {
   final state = SampleState();
+  late (ThemeMode, Locale?) _shown;
+
+  // Made once: a theme takes longer to make than a screen to draw.
+  static ThemeData _theme(Brightness brightness) => ThemeData(
+    useMaterial3: true,
+    brightness: brightness,
+    fontFamily: 'AtkinsonNext',
+  );
+  static final _light = _theme(Brightness.light);
+  static final _dark = _theme(Brightness.dark);
+
+  @override
+  void initState() {
+    super.initState();
+    _shown = (state.themeMode, state.locale);
+    state.addListener(_changed);
+  }
+
+  /// Everything else is drawn again by whoever shows it, through [SampleScope].
+  void _changed() {
+    final now = (state.themeMode, state.locale);
+    if (now != _shown) setState(() => _shown = now);
+  }
+
+  @override
+  void dispose() {
+    state.dispose();
+    super.dispose();
+  }
 
   Route<void> _route(RouteSettings settings) {
     var name = settings.name!.substring(1);
@@ -43,25 +72,18 @@ class _PrototypeAppState extends State<PrototypeApp> {
   @override
   Widget build(BuildContext context) => SampleScope(
     state: state,
-    child: ListenableBuilder(
-      listenable: state,
-      builder: (_, _) => MaterialApp(
-        title: 'yThread',
-        debugShowCheckedModeBanner: false,
-        locale: state.locale,
-        supportedLocales: [for (final l in languages.keys) Locale(l)],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        themeMode: state.themeMode,
-        theme: ThemeData(useMaterial3: true, fontFamily: 'AtkinsonNext'),
-        darkTheme: ThemeData(
-          useMaterial3: true,
-          brightness: Brightness.dark,
-          fontFamily: 'AtkinsonNext',
-        ),
-        initialRoute: widget.initialRoute,
-        onGenerateInitialRoutes: _initialRoutes,
-        onGenerateRoute: _route,
-      ),
+    child: MaterialApp(
+      title: 'yThread',
+      debugShowCheckedModeBanner: false,
+      locale: state.locale,
+      supportedLocales: [for (final l in languages.keys) Locale(l)],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      themeMode: state.themeMode,
+      theme: _light,
+      darkTheme: _dark,
+      initialRoute: widget.initialRoute,
+      onGenerateInitialRoutes: _initialRoutes,
+      onGenerateRoute: _route,
     ),
   );
 }

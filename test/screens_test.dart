@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ythread/app.dart';
 import 'package:ythread/directions/strand/strand_live_snail.dart';
 import 'package:ythread/directions/strand/strand_opening.dart';
+import 'package:ythread/directions/strand/strand_settings.dart';
 import 'package:ythread/directions/strand/strand_shell.dart';
 import 'package:ythread/directions/strand/strand_snail_path.dart';
 import 'package:ythread/directions/strand/strand_style.dart';
@@ -1439,6 +1440,27 @@ void main() {
       expect(find.byType(StrandShell, skipOffstage: false), findsOneWidget);
       expect(_state(t).running, isFalse);
     }
+  });
+
+  testWidgets('the theme is only made when it changes', (t) async {
+    await _open(t, '/settings');
+    ThemeData theme() => Theme.of(t.element(find.byType(StrandSettings)));
+    final light = theme();
+    final s = _state(t);
+    s.start();
+    await t.pumpAndSettle();
+    expect(theme(), same(light));
+    // The very first change counts.
+    await t.tap(find.text('Dark'));
+    await t.pumpAndSettle();
+    final dark = theme();
+    expect(dark.brightness, Brightness.dark);
+    s.pause();
+    await t.pumpAndSettle();
+    expect(theme(), same(dark));
+    await t.tap(find.text('Light'));
+    await t.pumpAndSettle();
+    expect(theme().brightness, Brightness.light);
   });
 
   testWidgets('later launches show the name and open Today', (t) async {
