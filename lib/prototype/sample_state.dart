@@ -421,6 +421,26 @@ class SampleState extends ChangeNotifier {
     begin(agenda[0]);
   }
 
+  AgendaItem? _tutorial;
+
+  /// Adds the tutorial, which is one more task. Asked for again, it goes back
+  /// to its beginning.
+  AgendaItem teach() {
+    if (_tutorial case final old? when !old.done) agenda.remove(old);
+    final item = _tutorial = AgendaItem(
+      'Get to know yThread',
+      day: today,
+      steps: [
+        SampleStep('Tap “Step done” below'),
+        SampleStep('Write something down with the +'),
+        SampleStep('See what “I’m stuck” offers'),
+      ],
+      smaller: const ['Read it again, slowly', 'Just look, nothing else'],
+    );
+    update(() => agenda.add(item));
+    return item;
+  }
+
   /// Without a day it is an idea.
   void capture(AgendaItem item) =>
       update(() => agenda.add(item..turn = _turn++));

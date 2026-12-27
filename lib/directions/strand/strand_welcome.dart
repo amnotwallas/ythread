@@ -161,6 +161,9 @@ class _StrandWelcomeState extends State<StrandWelcome>
 
   void _leave() {
     unawaited(setWelcomed());
+    // Without a step of their own, the tutorial waits in Today.
+    final s = SampleScope.of(context);
+    if (s.agenda.isEmpty) s.teach();
     _focus.unfocus();
     Navigator.of(context).pushReplacement(fadeTo(context, const StrandShell()));
   }

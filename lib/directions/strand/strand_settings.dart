@@ -8,6 +8,15 @@ import 'strand_language.dart';
 import 'strand_privacy.dart';
 import 'strand_style.dart';
 
+/// If the tutorial is started there, [openToday] shows it.
+Future<void> openStrandSettings(
+  BuildContext context, {
+  required VoidCallback openToday,
+}) async {
+  final started = await strandPush<bool>(context, const StrandSettings());
+  if (started ?? false) openToday();
+}
+
 class StrandSettings extends StatelessWidget {
   const StrandSettings({super.key});
 
@@ -21,6 +30,9 @@ class StrandSettings extends StatelessWidget {
       switch (action) {
         case SettingAction.privacy:
           strandPush<void>(context, const StrandPrivacy());
+        case SettingAction.tutorial:
+          screens.pop(true);
+          s.begin(s.teach());
         case SettingAction.licenses:
           strandPush<void>(
             context,

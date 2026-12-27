@@ -155,6 +155,13 @@ One snail, stretched over three pages: the head ("One step at a time"), the back
 - Every page can be skipped, and the back gesture returns to the previous one.
 - Under the first step, one line says that what is written stays on the phone. It is there because that is where someone first writes something of their own.
 
+## Tutorial
+
+The tutorial is a task: three steps that are done by using the app. There are no tips over the screens and nothing to dismiss.
+
+- It waits in Today when someone skips the first step. Like any other task, it does not start by itself and can be deleted.
+- Settings can start it at any time, from its beginning.
+
 ## Privacy
 
 Settings says it in the name of the row: what you write stays on your phone. The page behind it gives three facts and asks for nothing. There are no terms to accept, because there is no account and no service.

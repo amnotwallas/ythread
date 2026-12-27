@@ -1358,6 +1358,70 @@ void main() {
     expect(missingStrings, isEmpty);
   });
 
+  testWidgets('without a first step, the tutorial waits in Today', (t) async {
+    await _open(t, '/first-step', sample: false);
+    expect(find.text('What you write stays on your phone.'), findsOneWidget);
+    await t.tap(find.text('Not now'));
+    await t.pumpAndSettle();
+    final s = _state(t);
+    expect(find.text('Get to know yThread'), findsOneWidget);
+    expect(s.running, isFalse);
+    Future<void> tap(String text) async {
+      await t.tap(find.text(text));
+      await t.pumpAndSettle();
+    }
+
+    await tap('Start');
+    expect(find.text('Tap “Step done” below'), findsOneWidget);
+    await tap('Step done');
+    // Each step can be done as it says, and the tutorial waits meanwhile.
+    expect(find.text('Write something down with the +'), findsOneWidget);
+    await t.tap(find.bySemanticsLabel('Write something down'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Buy bread');
+    await tap('Keep it');
+    await tap('Step done');
+    expect(find.text('See what “I’m stuck” offers'), findsOneWidget);
+    await tap('I’m stuck');
+    await tap('Just look, nothing else');
+    await tap('Step done');
+    expect(find.text('See what “I’m stuck” offers'), findsOneWidget);
+    await tap('Step done');
+    expect(find.text('Finished'), findsOneWidget);
+    expect(_item(t, 'Get to know yThread').done, isTrue);
+    await t.pump(const Duration(seconds: 7));
+  });
+
+  testWidgets('Settings starts the tutorial from its beginning', (t) async {
+    await _open(t, '/agenda');
+    for (final again in [false, true]) {
+      if (again) {
+        await t.tap(find.text('Step done'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Reminders'));
+        await t.pumpAndSettle();
+      }
+      await t.tap(find.byTooltip('Settings').hitTestable());
+      await t.pumpAndSettle();
+      final row = find.text('Start the tutorial');
+      await t.scrollUntilVisible(
+        row,
+        300,
+        scrollable: find.descendant(
+          of: find.byType(StrandSettings),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await t.tap(row);
+      await t.pumpAndSettle();
+      expect(find.text('Tap “Step done” below').hitTestable(), findsOneWidget);
+      // There is only ever one, and what was in progress is kept.
+      expect(_item(t, 'Get to know yThread').stepsDone, 0);
+      expect(_item(t, 'Renew passport').stepsDone, 1);
+    }
+    await t.pump(const Duration(seconds: 7));
+  });
+
   testWidgets('Settings leads to privacy and to the licenses', (t) async {
     await _open(t, '/settings', size: const Size(412, 2000));
     await t.tap(find.text('What you write stays on your phone'));

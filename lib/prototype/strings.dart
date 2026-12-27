@@ -152,6 +152,7 @@ const _es = {
       'Para revisar el diseño. No es parte de la app.',
 
   'About yThread': 'Sobre yThread',
+  'Start the tutorial': 'Empezar el tutorial',
   'Licenses': 'Licencias',
 
   // Privacy
@@ -167,6 +168,14 @@ const _es = {
   'Deleting the app deletes everything': 'Si borras la app, se borra todo',
   'Export a copy first to keep it.':
       'Exporta una copia antes si quieres conservarlo.',
+
+  // Tutorial
+  'Get to know yThread': 'Conoce yThread',
+  'Tap “Step done” below': 'Toca “Paso\u00a0listo” abajo',
+  'Write something down with the +': 'Anota algo con el +',
+  'See what “I’m stuck” offers': 'Mira qué hay en “Me\u00a0trabé”',
+  'Read it again, slowly': 'Leerlo otra vez, con calma',
+  'Just look, nothing else': 'Solo mirar, nada más',
 
   // Widget preview
   'Step {0} of {1}': 'Paso {0} de {1}',

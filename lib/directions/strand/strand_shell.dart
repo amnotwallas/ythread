@@ -147,11 +147,15 @@ class _StrandShellState extends State<StrandShell>
           children: [
             Column(
               children: [
-                StrandHeader(switch (tab) {
-                  0 => context.date(today),
-                  1 => context.tr('Agenda'),
-                  _ => context.tr('Reminders'),
-                }, walked: tab == 0),
+                StrandHeader(
+                  switch (tab) {
+                    0 => context.date(today),
+                    1 => context.tr('Agenda'),
+                    _ => context.tr('Reminders'),
+                  },
+                  walked: tab == 0,
+                  openToday: () => _go(0),
+                ),
                 Expanded(
                   child: Stack(
                     children: [
@@ -173,8 +177,14 @@ class _StrandShellState extends State<StrandShell>
 }
 
 class StrandHeader extends StatelessWidget {
-  const StrandHeader(this.title, {super.key, required this.walked});
+  const StrandHeader(
+    this.title, {
+    super.key,
+    required this.walked,
+    required this.openToday,
+  });
   final String title;
+  final VoidCallback openToday;
 
   /// Whether the snail came this way.
   final bool walked;
@@ -215,7 +225,7 @@ class StrandHeader extends StatelessWidget {
             color: StrandColors.of(context).ink,
           ),
           label: context.tr('Settings'),
-          onTap: () => strandPush<void>(context, const StrandSettings()),
+          onTap: () => openStrandSettings(context, openToday: openToday),
         ),
       ],
     ),

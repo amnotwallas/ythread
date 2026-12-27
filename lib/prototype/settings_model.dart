@@ -30,7 +30,7 @@ class ThemeSetting extends SettingRow {
   const ThemeSetting(super.title);
 }
 
-enum SettingAction { privacy, export, import, licenses, screens }
+enum SettingAction { privacy, export, import, tutorial, licenses, screens }
 
 class ActionSetting extends SettingRow {
   const ActionSetting(this.action, super.title, [super.detail]);
@@ -91,7 +91,13 @@ List<(String, List<SettingRow>)> settingsFor(SampleState s) => [
       const ActionSetting(SettingAction.import, 'Import a copy'),
     ],
   ),
-  ('About yThread', [const ActionSetting(SettingAction.licenses, 'Licenses')]),
+  (
+    'About yThread',
+    [
+      const ActionSetting(SettingAction.tutorial, 'Start the tutorial'),
+      const ActionSetting(SettingAction.licenses, 'Licenses'),
+    ],
+  ),
 ];
 
 const themeLabels = {
