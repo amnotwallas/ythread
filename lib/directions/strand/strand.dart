@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../prototype/sample_state.dart';
-import 'strand_flow.dart';
+import 'strand_tangle.dart';
 import 'strand_shell.dart';
 import 'strand_opening.dart';
 import 'strand_settings.dart';

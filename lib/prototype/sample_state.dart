@@ -167,8 +167,6 @@ class SampleState extends ChangeNotifier {
   bool stepOnLockScreen = false;
   bool stepOnWidget = true;
   bool reminders = true;
-  int pickIndex = 0;
-  int nextIndex = 0;
   int _turn = 3;
   String? smallerStep;
 
@@ -238,19 +236,26 @@ class SampleState extends ChangeNotifier {
   ];
 
   /// One suggestion after a task is finished.
-  AgendaItem? get next {
-    final waiting = this.waiting;
-    return waiting.isEmpty ? null : waiting[nextIndex % waiting.length];
-  }
+  AgendaItem? get next => waiting.firstOrNull;
 
-  (AgendaItem, String)? get pick {
-    final open = [
-      for (final (title, why) in easyPicks)
-        for (final item in waiting)
-          if (item.title == title) (item, why),
-    ];
-    return open.isEmpty ? null : open[pickIndex % open.length];
-  }
+  /// What could be done instead, other than what is already suggested.
+  List<AgendaItem> get _others => [
+    for (final item in waiting)
+      if (busy || item != next) item,
+  ];
+
+  /// The ones that ask for little, and why.
+  List<(AgendaItem, String?)> get easy => [
+    for (final (title, why) in easyPicks)
+      for (final item in _others)
+        if (item.title == title) (item, why),
+  ];
+
+  /// What the tangle offers. Without an easy one, any will do.
+  List<(AgendaItem, String?)> get picks => switch (easy) {
+    [] => [for (final item in _others) (item, null)],
+    final easy => easy,
+  };
 
   /// They go by themselves once the task is done, so old ones never pile up.
   List<Reminder> get came => [
@@ -299,7 +304,6 @@ class SampleState extends ChangeNotifier {
     current = item;
     smallerStep = null;
     undo = null;
-    nextIndex = 0;
     running = true;
   });
 

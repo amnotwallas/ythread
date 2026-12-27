@@ -14,6 +14,7 @@ import 'strand_snail_path.dart';
 import 'strand_row.dart';
 import 'strand_style.dart';
 import 'strand_task.dart';
+import 'strand_tangle.dart';
 import 'strand_thread.dart';
 import 'strand_walk.dart';
 
@@ -571,14 +572,13 @@ class _StrandTodayState extends State<StrandToday>
                     style: strandType(16.5, weight: 520, color: c.quiet),
                   ),
                 ),
-                // Above the title, so it stays put while someone looks
-                // through titles of different lengths.
-                if (s.waiting.length > 1)
+                if (s.picks.isNotEmpty)
                   StrandTextButton(
                     label: context.tr('Choose another'),
                     color: c.mark,
                     align: Alignment.centerRight,
-                    onTap: () => s.update(() => s.nextIndex++),
+                    onTap: () =>
+                        strandPush<void>(context, const StrandOverwhelmed()),
                   ),
               ],
             ),

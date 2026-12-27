@@ -23,7 +23,7 @@ The thread is the path of the snail. Behind it is the trail it left, which is wh
 | Tangle with one strand pulled free | Overwhelmed mode |
 
 - No two loops are alike, but a task always keeps its own. The shape means nothing by itself.
-- Only overwhelmed mode shows a tangle. Everywhere else the thread can be followed at a glance, so that opening the app never looks like a problem.
+- Only overwhelmed mode shows a tangle, drawn with the same thread and round loops as the rest. Everywhere else the thread can be followed at a glance, so that opening the app never looks like a problem.
 - It moves only in answer to something: a loop tightens, the ball unwinds, the snail walks on.
 
 The line needs care in right-to-left layouts and very long lists. Home-screen widgets are too small for it, so they show only the step and its actions.
@@ -47,6 +47,7 @@ Today answers one question: what do I do now? It shows the step, its note and a 
 
 - "2 of 4" replaces the list of steps. Tapping the step opens its task, where any step can be marked or unmarked.
 - "I'm stuck" is the only way out. It offers smaller steps, or switching to an easier task.
+- "Switch to an easier task" and "Choose another" lead to the same place: the tangle, with one strand pulled free. It offers one small task at a time and leaves out what Today already suggests. Without a small one, any other will do.
 - The snail stands on the thread, as far along as the steps that are done. The stretch is the same for any number of steps, so a long task moves it a little at a time.
 - When a step is done it walks on, slowly, and its trail grows. The next step shows at once; nobody has to wait for it. It goes back only when a step is undone or added, never for being late.
 - Another task is further down the same thread. The page moves there at once and the snail follows: around the turn, down the side and up to its first stop. It takes about six seconds that nobody has to wait for. If a button is pressed meanwhile, it hurries.

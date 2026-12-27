@@ -7,8 +7,8 @@ import 'strand_arrive.dart';
 import 'strand_opening.dart';
 import 'strand_style.dart';
 
-/// Done is taut, now is thick and what is still ahead hangs loose.
-enum Strand { none, done, now, ahead }
+/// Done is taut and what is still ahead hangs loose.
+enum Strand { none, done, ahead }
 
 enum Knot {
   none,
@@ -32,7 +32,9 @@ enum Knot {
 /// it has no corners, and it is drawn like a pen stroke: fuller on the way down
 /// and thin around the turns. Where it crosses itself, one side passes over.
 class LooseThread {
-  factory LooseThread(List<Offset> guides) {
+  /// Two places can only cross when they are less than [apart] points from each
+  /// other. A row is short of loops; a tangle needs them all.
+  factory LooseThread(List<Offset> guides, {int apart = 80}) {
     final at = <Offset>[];
     for (var i = 0; i + 3 < guides.length; i++) {
       for (var j = 0; j < _steps; j++) {
@@ -76,12 +78,16 @@ class LooseThread {
 
     final over = <({int end, Path gap, double width, Path thread})>[];
     for (var i = 0; i + 1 < at.length; i++) {
-      for (var j = i + 6; j < math.min(at.length - 1, i + 80); j++) {
+      for (var j = i + 6; j < math.min(at.length - 1, i + apart); j++) {
         if (!_cross(at[i], at[i + 1], at[j], at[j + 1])) continue;
+        // The more they run side by side, the longer one hides the other.
+        final under = along[i], above = along[j];
+        final slant = (under.dx * above.dy - under.dy * above.dx).abs();
+        final hidden = 3.4 / math.max(slant, .25);
         int reach(int step) {
           var n = j;
           var length = 0.0;
-          while (n > 1 && n < at.length - 2 && length < 3.4) {
+          while (n > 1 && n < at.length - 2 && length < hidden) {
             length += (at[n + step] - at[n]).distance;
             n += step;
           }
@@ -97,6 +103,8 @@ class LooseThread {
         ));
       }
     }
+    // The later one is always on top.
+    over.sort((a, b) => a.end - b.end);
     return LooseThread._(ribbon, at, over);
   }
 
@@ -124,10 +132,26 @@ class LooseThread {
   /// Where it ends when only [shown] of it is out.
   Offset tip(double shown) => _at[_until(shown)];
 
-  /// Draws as much of it as is [shown], from the start.
-  void paint(Canvas canvas, Color thread, Color ground, {double shown = 1}) {
+  /// Draws as much of it as is [shown], from the start. [over] others, it
+  /// passes them like it passes itself.
+  void paint(
+    Canvas canvas,
+    Color thread,
+    Color ground, {
+    double shown = 1,
+    bool over = false,
+  }) {
     final end = _until(shown);
     final fill = Paint()..color = thread;
+    if (over) {
+      canvas.drawPath(
+        Path()..addPolygon(_at.sublist(0, end + 1), false),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = _thin + 3.6
+          ..color = ground,
+      );
+    }
     canvas.drawPath(_ribbon(0, end), fill);
     for (final o in _over) {
       if (o.end > end) break;
@@ -426,7 +450,6 @@ class _RowPainter extends CustomPainter {
   final double out;
 
   static const thin = 2.5;
-  static const thick = 8.0;
 
   Color get _ground => row.onSheet ? c.raised : c.ground;
 
@@ -620,50 +643,6 @@ class _RowPainter extends CustomPainter {
         );
       case Strand.ahead:
         _loose(canvas, size, y0, y1);
-      case Strand.now:
-        final taper = math.min(40.0, (y1 - y0) / 3);
-        const a = thin / 2, b = thick / 2;
-        canvas.drawPath(
-          Path()
-            ..moveTo(threadX - a, y0)
-            ..cubicTo(
-              threadX - a,
-              y0 + taper / 2,
-              threadX - b,
-              y0 + taper / 2,
-              threadX - b,
-              y0 + taper,
-            )
-            ..lineTo(threadX - b, y1 - taper)
-            ..cubicTo(
-              threadX - b,
-              y1 - taper / 2,
-              threadX - a,
-              y1 - taper / 2,
-              threadX - a,
-              y1,
-            )
-            ..lineTo(threadX + a, y1)
-            ..cubicTo(
-              threadX + a,
-              y1 - taper / 2,
-              threadX + b,
-              y1 - taper / 2,
-              threadX + b,
-              y1 - taper,
-            )
-            ..lineTo(threadX + b, y0 + taper)
-            ..cubicTo(
-              threadX + b,
-              y0 + taper / 2,
-              threadX + a,
-              y0 + taper / 2,
-              threadX + a,
-              y0,
-            )
-            ..close(),
-          Paint()..color = c.thread,
-        );
     }
   }
 

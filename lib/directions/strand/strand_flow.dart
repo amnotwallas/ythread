@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../../prototype/motion.dart';
 import '../../prototype/announce.dart';
-import '../../prototype/platform.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
 import 'strand_style.dart';
+import 'strand_tangle.dart';
 import 'strand_thread.dart';
 import 'strand_when.dart';
 import 'strand_words.dart';
@@ -455,7 +455,7 @@ class _UnstuckSheet extends StatelessWidget {
           ),
           for (final step in s.current.smaller)
             StrandSheetRow(step, () => s.update(() => s.smallerStep = step)),
-          if (s.pick != null) ...[
+          if (s.easy.isNotEmpty) ...[
             Divider(height: 17, indent: 28, endIndent: 28, color: c.rule),
             StrandSheetRow('Switch to an easier task', change, action: true),
           ],
@@ -463,195 +463,4 @@ class _UnstuckSheet extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Everything pending is one tangle. One thread is pulled free of it.
-class StrandOverwhelmed extends StatefulWidget {
-  const StrandOverwhelmed({super.key});
-
-  @override
-  State<StrandOverwhelmed> createState() => _StrandOverwhelmedState();
-}
-
-class _StrandOverwhelmedState extends State<StrandOverwhelmed>
-    with SingleTickerProviderStateMixin {
-  (AgendaItem, String)? _pick;
-  late final pull = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (pull.status == AnimationStatus.dismissed) {
-      reduceMotion(context) ? pull.value = 1 : pull.forward();
-    }
-  }
-
-  @override
-  void dispose() {
-    pull.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = StrandColors.of(context);
-    final s = SampleScope.of(context);
-    final pad = MediaQuery.viewPaddingOf(context);
-    // Kept while the screen closes, when the task is no longer waiting.
-    final (item, why) = _pick = s.pick ?? _pick!;
-    return Scaffold(
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(height: pad.top + 8),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: StrandIconButton(
-                icon: Icon(PIcon.close(context)),
-                label: context.tr('Close'),
-                onTap: () => Navigator.of(context).maybePop(),
-              ),
-            ),
-          ),
-          Expanded(
-            flex: 5,
-            child: Semantics(
-              label: context.tr('{0} pending tasks, set aside for now', [
-                s.waiting.length,
-              ]),
-              child: CustomPaint(painter: _TanglePainter(c, pull)),
-            ),
-          ),
-          Expanded(
-            flex: 6,
-            child: OnThread(
-              below: Strand.now,
-              padding: const EdgeInsets.fromLTRB(hang, 24, edge, 24),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      context.tr('Leave the rest where it is. Only this:'),
-                      style: strandType(17, color: c.quiet),
-                    ),
-                    const SizedBox(height: 8),
-                    TextSwap(
-                      context.tr(item.title),
-                      style: strandType(
-                        31,
-                        weight: 640,
-                        height: 1.2,
-                        spacing: -.2,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextSwap(
-                      context.tr(why),
-                      style: strandType(17, color: c.quiet),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(edge, 0, edge, pad.bottom + 10),
-            child: Column(
-              children: [
-                StrandButton(
-                  label: context.tr('Start with this'),
-                  icon: PIcon.play(context),
-                  onTap: () {
-                    s.begin(item);
-                    Navigator.of(context).popUntil((r) => r.isFirst);
-                  },
-                ),
-                const SizedBox(height: 6),
-                StrandTextButton(
-                  label: context.tr('Show me a different one'),
-                  onTap: () {
-                    s.update(() => s.pickIndex++);
-                    if (!reduceMotion(context)) pull.forward(from: .35);
-                  },
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TanglePainter extends CustomPainter {
-  _TanglePainter(this.c, this.pull) : super(repaint: pull);
-  final StrandColors c;
-  final Animation<double> pull;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final t = Motion.ease.transform(pull.value);
-    final w = size.width, h = size.height;
-    final cx = w * .56, cy = h * .44;
-    final rx = w * .33, ry = h * .36;
-
-    Offset loop(double u, double a, double b, double phase) => Offset(
-      cx + rx * (.72 * math.cos(a * u + phase) + .28 * math.cos(b * u)),
-      cy +
-          ry *
-              (.70 * math.sin((a + 1) * u + phase * 1.7) +
-                  .30 * math.sin(b * u + phase)),
-    );
-
-    Path strand(double a, double b, double phase, double from, double to) {
-      final p = Path();
-      for (var i = 0; i <= 220; i++) {
-        final o = loop(from + (to - from) * i / 220, a, b, phase);
-        i == 0 ? p.moveTo(o.dx, o.dy) : p.lineTo(o.dx, o.dy);
-      }
-      return p;
-    }
-
-    final muted = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeJoin = StrokeJoin.round
-      ..color = Color.lerp(c.quiet, c.quiet.withValues(alpha: .42), t)!;
-    canvas.drawPath(strand(2, 5, .4, 0, 6.28), muted);
-    canvas.drawPath(strand(3, 4, 2.1, 0, 6.28), muted);
-    canvas.drawPath(strand(1, 6, 4.0, 0, 6.28), muted);
-
-    // The free strand: loops inside the tangle, then runs out to the thread.
-    final green = strand(2, 3, 1.2, 0, 3.6);
-    final exit = loop(3.6, 2, 3, 1.2);
-    green
-      ..cubicTo(
-        exit.dx - 50,
-        exit.dy + h * .22,
-        threadX,
-        h * .62,
-        threadX,
-        h - 6,
-      )
-      ..lineTo(threadX, h + 2);
-    final metric = green.computeMetrics().first;
-    canvas.drawPath(
-      metric.extractPath(0, metric.length * (.35 + .65 * t)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..color = c.thread,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_TanglePainter o) => o.c != c;
 }

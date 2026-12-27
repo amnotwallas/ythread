@@ -534,16 +534,70 @@ void main() {
     expect(find.text('Finished'), findsOneWidget);
     expect(find.text('Next, at 5:00 PM'), findsOneWidget);
     expect(find.text('Send the invoice to Marta'), findsOneWidget);
-    final chip = t.getRect(find.text('Choose another'));
-    await t.tap(find.text('Choose another'));
-    await t.pump(const Duration(seconds: 1));
-    expect(find.text('Water the balcony plants'), findsOneWidget);
-    expect(t.getRect(find.text('Choose another')), chip);
     await t.tap(find.text('Start'));
+    await t.pump(const Duration(seconds: 1));
+    expect(
+      find.text('Send the invoice to Marta').hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.text('Step done'), findsOneWidget);
+    await t.pumpAndSettle(const Duration(seconds: 1));
+  });
+
+  SampleState sample(WidgetTester t) =>
+      SampleScope.of(t.element(find.byType(Scaffold).first));
+
+  testWidgets('choosing another pulls an easy one out of the tangle', (
+    t,
+  ) async {
+    await _open(t, '/today');
+    final s = sample(t);
+    s.remove(s.current);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Choose another'));
+    await t.pumpAndSettle();
+    expect(find.text('Water the balcony plants'), findsOneWidget);
+    await t.tap(find.text('Show me a different one'));
+    await t.pumpAndSettle();
+    expect(find.text('Water the balcony plants'), findsNothing);
+    expect(find.text('Confirm the dentist'), findsOneWidget);
+    // Looking does not start anything.
+    await t.tap(find.byTooltip('Close'));
+    await t.pumpAndSettle();
+    expect(s.busy, isFalse);
+    expect(find.text('Send the invoice to Marta'), findsOneWidget);
+
+    await t.tap(find.text('Choose another'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Start with this'));
+    await t.pump();
     await t.pump(const Duration(seconds: 1));
     expect(find.text('Water the balcony plants').hitTestable(), findsOneWidget);
     expect(find.text('Step done'), findsOneWidget);
     await t.pumpAndSettle(const Duration(seconds: 1));
+  });
+
+  testWidgets('without an easy one the tangle offers the others', (t) async {
+    await _open(t, '/today');
+    final s = sample(t);
+    s.remove(s.current);
+    for (final (title, _) in s.easyPicks) {
+      s.remove(s.agenda.firstWhere((item) => item.title == title));
+    }
+    await t.pumpAndSettle();
+    await t.tap(find.text('Choose another'));
+    await t.pumpAndSettle();
+    // Not the one that was already suggested.
+    expect(find.text('Take out the trash'), findsOneWidget);
+    await t.tap(find.byTooltip('Close'));
+    await t.pumpAndSettle();
+
+    for (final item in s.waiting.skip(1).toList()) {
+      s.remove(item);
+    }
+    await t.pumpAndSettle();
+    expect(find.text('Start'), findsOneWidget);
+    expect(find.text('Choose another'), findsNothing);
   });
 
   testWidgets('finished and running fit small and enlarged-text screens', (
