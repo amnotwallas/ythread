@@ -30,8 +30,11 @@ class ThemeSetting extends SettingRow {
   const ThemeSetting(super.title);
 }
 
+enum SettingAction { privacy, export, import, licenses, screens }
+
 class ActionSetting extends SettingRow {
-  const ActionSetting(super.title, [super.detail]);
+  const ActionSetting(this.action, super.title, [super.detail]);
+  final SettingAction action;
 }
 
 List<(String, List<SettingRow>)> settingsFor(SampleState s) => [
@@ -60,6 +63,10 @@ List<(String, List<SettingRow>)> settingsFor(SampleState s) => [
   (
     'Privacy',
     [
+      const ActionSetting(
+        SettingAction.privacy,
+        'What you write stays on your phone',
+      ),
       SwitchSetting(
         'Show step in notifications',
         s.stepOnLockScreen,
@@ -77,12 +84,14 @@ List<(String, List<SettingRow>)> settingsFor(SampleState s) => [
     'Your data',
     [
       const ActionSetting(
+        SettingAction.export,
         'Export a copy',
         'A JSON file, saved where you choose.',
       ),
-      const ActionSetting('Import a copy'),
+      const ActionSetting(SettingAction.import, 'Import a copy'),
     ],
   ),
+  ('About yThread', [const ActionSetting(SettingAction.licenses, 'Licenses')]),
 ];
 
 const themeLabels = {

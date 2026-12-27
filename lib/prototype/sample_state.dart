@@ -190,8 +190,9 @@ class SampleState extends ChangeNotifier {
   VoidCallback? undo;
 
   /// Before there is anything, a task that is not there.
-  late AgendaItem current =
-      agenda.firstOrNull ?? (AgendaItem('')..removed = true);
+  late AgendaItem current = sample
+      ? agenda.first
+      : (AgendaItem('')..removed = true);
   String get taskTitle => current.title;
   String get note => current.note;
   List<SampleStep> get steps => current.steps;

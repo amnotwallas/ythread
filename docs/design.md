@@ -153,6 +153,13 @@ One snail, stretched over three pages: the head ("One step at a time"), the back
 - Three marks show which page you are on, and the first one says that the pages can be swiped. If nobody moves, that page leans once towards the next.
 - Swipes that start on the system gesture areas, at the bottom and side edges, never turn the page.
 - Every page can be skipped, and the back gesture returns to the previous one.
+- Under the first step, one line says that what is written stays on the phone. It is there because that is where someone first writes something of their own.
+
+## Privacy
+
+Settings says it in the name of the row: what you write stays on your phone. The page behind it gives three facts and asks for nothing. There are no terms to accept, because there is no account and no service.
+
+- It may only say what is true. Before tasks are stored, they have to be left out of the backups that Android and iOS make on their own.
 
 ## Accessibility and platform behaviour
 

@@ -4,6 +4,7 @@ import '../../prototype/sample_state.dart';
 import 'strand_tangle.dart';
 import 'strand_shell.dart';
 import 'strand_opening.dart';
+import 'strand_privacy.dart';
 import 'strand_settings.dart';
 import 'strand_task.dart';
 import 'strand_welcome.dart';
@@ -21,6 +22,7 @@ Widget strandScreen(String name) => switch (name) {
   ),
   'overwhelmed' => const StrandOverwhelmed(),
   'settings' => const StrandSettings(),
+  'privacy' => const StrandPrivacy(),
   'loading' => const StrandLoading(),
   'first-launch' => const StrandWelcome(),
   'onboarding' => const StrandWelcome(page: 0),

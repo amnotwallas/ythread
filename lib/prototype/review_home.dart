@@ -21,6 +21,7 @@ class ReviewHome extends StatelessWidget {
     ('task', 'Task'),
     ('reminders', 'Reminders'),
     ('settings', 'Settings'),
+    ('privacy', 'Privacy'),
     ('widget', 'Home-screen widget'),
   ];
 

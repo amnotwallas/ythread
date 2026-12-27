@@ -5,6 +5,7 @@ import '../../prototype/sample_state.dart';
 import '../../prototype/settings_model.dart';
 import '../../prototype/strings.dart';
 import 'strand_language.dart';
+import 'strand_privacy.dart';
 import 'strand_style.dart';
 
 class StrandSettings extends StatelessWidget {
@@ -14,6 +15,23 @@ class StrandSettings extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = StrandColors.of(context);
     final s = SampleScope.of(context);
+
+    void act(SettingAction action) {
+      final screens = Navigator.of(context);
+      switch (action) {
+        case SettingAction.privacy:
+          strandPush<void>(context, const StrandPrivacy());
+        case SettingAction.licenses:
+          strandPush<void>(
+            context,
+            const LicensePage(applicationName: 'yThread'),
+          );
+        case SettingAction.screens:
+          screens.pushNamed('/review');
+        case SettingAction.export || SettingAction.import:
+        // Nothing is stored yet.
+      }
+    }
 
     Widget row(SettingRow r) {
       final label = Column(
@@ -120,9 +138,7 @@ class StrandSettings extends StatelessWidget {
           ),
         ),
         ActionSetting() => InkWell(
-          onTap: r.title == 'All screens'
-              ? () => Navigator.of(context).pushNamed('/review')
-              : () {},
+          onTap: () => act(r.action),
           child: Padding(
             padding: opens,
             child: Row(
@@ -137,11 +153,7 @@ class StrandSettings extends StatelessWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: c.ground,
-        surfaceTintColor: Colors.transparent,
-        title: Text(context.tr('Settings'), style: strandType(19, weight: 640)),
-      ),
+      appBar: AppBar(title: Text(context.tr('Settings'))),
       body: ListView(
         padding: EdgeInsets.only(
           bottom: MediaQuery.paddingOf(context).bottom + 24,
@@ -154,6 +166,7 @@ class StrandSettings extends StatelessWidget {
                 'Prototype',
                 const [
                   ActionSetting(
+                    SettingAction.screens,
                     'All screens',
                     'For design review. Not part of the app.',
                   ),

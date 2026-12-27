@@ -299,6 +299,7 @@ void main() {
       'task',
       'reminders',
       'settings',
+      'privacy',
       'onboarding',
       'onboarding-3',
       'first-step',
@@ -1355,6 +1356,19 @@ void main() {
       expect(date, isNot(contains('${now.year}')));
     }
     expect(missingStrings, isEmpty);
+  });
+
+  testWidgets('Settings leads to privacy and to the licenses', (t) async {
+    await _open(t, '/settings', size: const Size(412, 2000));
+    await t.tap(find.text('What you write stays on your phone'));
+    await t.pumpAndSettle();
+    expect(find.text('yThread does not use the internet'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    await t.tap(find.text('Licenses'));
+    await t.pumpAndSettle();
+    expect(find.byType(LicensePage), findsOneWidget);
+    expect(find.text('yThread'), findsWidgets);
   });
 
   testWidgets('what is written first is the only task', (t) async {

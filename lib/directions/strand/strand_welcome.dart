@@ -214,7 +214,7 @@ class _StrandWelcomeState extends State<StrandWelcome>
 
     // Lift the form when the keyboard would cover its button.
     final textScale = MediaQuery.textScalerOf(context).scale(20) / 20;
-    final cardHeight = 96 + 140 * textScale;
+    final cardHeight = 110 + 161 * textScale;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final lift = keyboard == 0
         ? 0.0
@@ -744,6 +744,12 @@ class _StrandWelcomeState extends State<StrandWelcome>
           ),
           const SizedBox(height: 14),
           StrandButton(label: context.tr('Start'), onTap: _start),
+          const SizedBox(height: 14),
+          Text(
+            context.tr('What you write stays on your phone.'),
+            textAlign: TextAlign.center,
+            style: strandType(15.5, height: 1.35, color: c.quiet),
+          ),
         ],
       ),
     );

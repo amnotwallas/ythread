@@ -124,6 +124,13 @@ class StrandTheme extends StatelessWidget {
     return Theme(
       data: _made[base] ??= base.copyWith(
         scaffoldBackgroundColor: c.ground,
+        // The page of licenses is Material's own and lies on a card.
+        cardColor: c.ground,
+        appBarTheme: AppBarTheme(
+          backgroundColor: c.ground,
+          surfaceTintColor: Colors.transparent,
+          titleTextStyle: strandType(19, weight: 640, color: c.ink),
+        ),
         // Material would tint plain text with a colour of its own.
         textTheme: base.textTheme.apply(bodyColor: c.ink, displayColor: c.ink),
         splashFactory: isIOS(context) ? NoSplash.splashFactory : null,

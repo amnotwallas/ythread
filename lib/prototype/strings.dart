@@ -151,6 +151,23 @@ const _es = {
   'For design review. Not part of the app.':
       'Para revisar el diseño. No es parte de la app.',
 
+  'About yThread': 'Sobre yThread',
+  'Licenses': 'Licencias',
+
+  // Privacy
+  'What you write stays on your phone.':
+      'Lo que escribas se queda en tu teléfono.',
+  'What you write stays on your phone':
+      'Lo que escribes se queda en tu teléfono',
+  'yThread does not use the internet': 'yThread no usa internet',
+  'No accounts, no ads, no statistics.':
+      'No hay cuentas, anuncios ni estadísticas.',
+  'Copies are up to you': 'Las copias las haces tú',
+  'You choose where each one is saved.': 'Tú eliges dónde se guarda cada una.',
+  'Deleting the app deletes everything': 'Si borras la app, se borra todo',
+  'Export a copy first to keep it.':
+      'Exporta una copia antes si quieres conservarlo.',
+
   // Widget preview
   'Step {0} of {1}': 'Paso {0} de {1}',
   'Your next step is ready': 'Tu siguiente paso está listo',
