@@ -15,6 +15,11 @@ extension Dates on BuildContext {
       ? tr('Tomorrow')
       : _capital(_l.formatMediumDate(day));
 
+  /// The weekday and the day in full. The year goes without saying.
+  String date(DateTime day) => _capital(
+    _l.formatFullDate(day).replaceFirst(RegExp(r'(,| de) \d{4}$'), ''),
+  );
+
   String month(DateTime month) => _capital(_l.formatMonthYear(month));
 
   String hour(TimeOfDay time) => _l.formatTimeOfDay(

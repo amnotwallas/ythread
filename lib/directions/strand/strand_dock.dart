@@ -169,7 +169,13 @@ class _ActionState extends State<_Action> {
       );
     } else if (!s.busy) {
       child = next == null
-          ? main('Go to Agenda', null, () => widget.onSelect(1))
+          ? s.agenda.any((item) => !item.done && !item.removed)
+                ? main('Go to Agenda', null, () => widget.onSelect(1))
+                : main(
+                    'Write something down',
+                    null,
+                    () => showStrandCapture(context),
+                  )
           : main('Start', PIcon.play(context), () => s.begin(next));
     } else if (s.running) {
       child = Row(

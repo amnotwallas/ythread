@@ -10,16 +10,21 @@ import 'prototype/strings.dart';
 /// the app, with the welcome unless it was already seen, and `/review` lists
 /// all screens when [allScreens] is on.
 class PrototypeApp extends StatefulWidget {
-  const PrototypeApp({super.key, this.initialRoute, this.welcomed = false});
+  const PrototypeApp({
+    super.key,
+    this.initialRoute,
+    this.welcomed = false,
+    this.sample = sampleData,
+  });
   final String? initialRoute;
-  final bool welcomed;
+  final bool welcomed, sample;
 
   @override
   State<PrototypeApp> createState() => _PrototypeAppState();
 }
 
 class _PrototypeAppState extends State<PrototypeApp> {
-  final state = SampleState();
+  late final state = SampleState(sample: widget.sample);
   late (ThemeMode, Locale?) _shown;
 
   // Made once: a theme takes longer to make than a screen to draw.

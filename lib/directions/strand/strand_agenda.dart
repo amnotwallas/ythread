@@ -41,48 +41,54 @@ class _StrandAgendaState extends State<StrandAgenda> {
         ),
     ];
 
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        if (ideas.isEmpty && upcoming.isEmpty && someday.isEmpty)
-          const StrandNothing(),
-        if (ideas.isNotEmpty)
-          StrandHeading('Ideas', after: StrandRow.seed(ideas.first)),
-        ...rows(ideas),
-        if (upcoming.isNotEmpty)
-          StrandHeading(
-            'Upcoming',
-            before: StrandRow.seed(ideas.lastOrNull),
-            after: StrandRow.seed(upcoming.first),
-          ),
-        ...rows(upcoming),
-        if (someday.isNotEmpty) ...[
-          StrandHeading(
-            'Someday',
-            open: _someday,
-            before: StrandRow.seed(upcoming.lastOrNull ?? ideas.lastOrNull),
-            after: StrandRow.seed(someday.first),
-            onTap: () => setState(() => _someday = !_someday),
-          ),
-          AnimatedSize(
-            duration: motion(context, Motion.resize),
-            curve: Motion.ease,
-            alignment: Alignment.topCenter,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [if (_someday) ...rows(someday)],
+    return CustomScrollView(
+      slivers: [
+        SliverList.list(
+          children: [
+            if (ideas.isEmpty && upcoming.isEmpty && someday.isEmpty)
+              const StrandNothing(),
+            if (ideas.isNotEmpty)
+              StrandHeading('Ideas', after: StrandRow.seed(ideas.first)),
+            ...rows(ideas),
+            if (upcoming.isNotEmpty)
+              StrandHeading(
+                'Upcoming',
+                before: StrandRow.seed(ideas.lastOrNull),
+                after: StrandRow.seed(upcoming.first),
+              ),
+            ...rows(upcoming),
+            if (someday.isNotEmpty) ...[
+              StrandHeading(
+                'Someday',
+                open: _someday,
+                before: StrandRow.seed(upcoming.lastOrNull ?? ideas.lastOrNull),
+                after: StrandRow.seed(someday.first),
+                onTap: () => setState(() => _someday = !_someday),
+              ),
+              AnimatedSize(
+                duration: motion(context, Motion.resize),
+                curve: Motion.ease,
+                alignment: Alignment.topCenter,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [if (_someday) ...rows(someday)],
+                ),
+              ),
+            ],
+          ],
+        ),
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: OnThread(
+            below: someday.isEmpty || _someday ? Strand.ahead : Strand.none,
+            above: Strand.ahead,
+            before: StrandRow.seed(
+              _someday
+                  ? someday.lastOrNull
+                  : upcoming.lastOrNull ?? ideas.lastOrNull,
             ),
+            child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 12),
           ),
-        ],
-        OnThread(
-          below: someday.isEmpty || _someday ? Strand.ahead : Strand.none,
-          above: Strand.ahead,
-          before: StrandRow.seed(
-            _someday
-                ? someday.lastOrNull
-                : upcoming.lastOrNull ?? ideas.lastOrNull,
-          ),
-          child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 12),
         ),
       ],
     );

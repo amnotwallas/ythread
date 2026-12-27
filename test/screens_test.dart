@@ -7,14 +7,17 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ythread/app.dart';
+import 'package:ythread/directions/strand/strand_agenda.dart';
 import 'package:ythread/directions/strand/strand_live_snail.dart';
 import 'package:ythread/directions/strand/strand_opening.dart';
 import 'package:ythread/directions/strand/strand_settings.dart';
 import 'package:ythread/directions/strand/strand_shell.dart';
 import 'package:ythread/directions/strand/strand_snail_path.dart';
 import 'package:ythread/directions/strand/strand_style.dart';
+import 'package:ythread/directions/strand/strand_today.dart';
 import 'package:ythread/directions/strand/strand_walk.dart';
 import 'package:ythread/directions/strand/strand_when.dart';
+import 'package:ythread/prototype/dates.dart';
 import 'package:ythread/prototype/review_home.dart';
 import 'package:ythread/prototype/sample_state.dart';
 import 'package:ythread/prototype/strings.dart';
@@ -37,6 +40,7 @@ Future<void> _open(
   Brightness brightness = Brightness.light,
   String language = 'en',
   bool welcomed = false,
+  bool sample = true,
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -47,7 +51,9 @@ Future<void> _open(
   t.platformDispatcher.localesTestValue = [Locale(language)];
   addTearDown(t.view.reset);
   addTearDown(t.platformDispatcher.clearAllTestValues);
-  await t.pumpWidget(PrototypeApp(initialRoute: route, welcomed: welcomed));
+  await t.pumpWidget(
+    PrototypeApp(initialRoute: route, welcomed: welcomed, sample: sample),
+  );
   await t.pump(const Duration(milliseconds: 800));
   await t.pumpAndSettle(const Duration(milliseconds: 50));
 }
@@ -436,7 +442,7 @@ void main() {
       await _open(t, '/agenda');
       await t.tap(find.text('Someday'));
       await t.pumpAndSettle();
-      await t.drag(find.byType(ListView), const Offset(0, -150));
+      await t.drag(find.byType(StrandAgenda), const Offset(0, -150));
       await t.pumpAndSettle();
       final row = find.text('Learn to sharpen kitchen knives');
       final at = t.getTopLeft(row);
@@ -474,7 +480,7 @@ void main() {
       expect(t.takeException(), isNull);
       await t.pumpAndSettle();
       expect(find.text('Resume'), findsOneWidget);
-      expect(find.byType(ListView), findsNothing);
+      expect(find.byType(StrandAgenda), findsNothing);
     });
 
     testWidgets('is immediate with reduced motion', (t) async {
@@ -1324,8 +1330,50 @@ void main() {
       await t.tap(find.text('Today'));
       await t.pumpAndSettle();
       expect(find.text('Nothing in progress'), findsOneWidget);
-      expect(find.text('Go to Agenda'), findsOneWidget);
+      expect(find.text('Go to Agenda'), findsNothing);
+      await t.tap(find.text('Write something down'));
+      await t.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
     });
+  });
+
+  testWidgets('without the sample data the app starts empty', (t) async {
+    for (final language in ['en', 'es']) {
+      await t.pumpWidget(const SizedBox());
+      await _open(t, '/', sample: false, language: language);
+      final s = _state(t);
+      expect(s.agenda, isEmpty);
+      expect(s.unseen, isFalse);
+      // The real day, without the year.
+      final now = DateTime.now();
+      expect(today, DateTime(now.year, now.month, now.day));
+      await t.pumpWidget(const SizedBox());
+      await _open(t, '/today', sample: false, language: language);
+      final date = t.element(find.byType(StrandToday)).date(today);
+      expect(find.text(date), findsOneWidget);
+      expect(date, contains('${now.day}'));
+      expect(date, isNot(contains('${now.year}')));
+    }
+    expect(missingStrings, isEmpty);
+  });
+
+  testWidgets('what is written first is the only task', (t) async {
+    await _open(t, '/first-step', sample: false);
+    await t.enterText(find.byType(TextField), 'Open the book');
+    await t.tap(find.text('Start'));
+    await t.pumpAndSettle();
+    final s = _state(t);
+    expect([for (final item in s.agenda) item.title], ['Open the book']);
+    expect(s.running, isTrue);
+    await t.tap(find.text('Step done'));
+    await t.pumpAndSettle();
+    expect(find.text('Finished'), findsOneWidget);
+    expect(find.text('Write something down'), findsOneWidget);
+    // An idea is not for today, so it waits in Agenda.
+    s.capture(AgendaItem('Buy bread'));
+    await t.pumpAndSettle();
+    expect(find.text('Go to Agenda'), findsOneWidget);
+    await t.pump(const Duration(seconds: 7));
   });
 
   testWidgets('plain text has our ink, not one of Material’s', (t) async {
@@ -1347,7 +1395,7 @@ void main() {
   ) async {
     await _open(t, '/agenda', size: const Size(360, 640));
     for (var i = 0; i < 2; i++) {
-      await t.drag(find.byType(ListView), const Offset(0, -2000));
+      await t.drag(find.byType(StrandAgenda), const Offset(0, -2000));
       await t.pumpAndSettle();
       if (i == 0) await t.tap(find.text('Someday'));
       await t.pumpAndSettle();
@@ -1368,7 +1416,7 @@ void main() {
     t.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(t.platformDispatcher.clearAllTestValues);
-    await t.pumpWidget(const PrototypeApp());
+    await t.pumpWidget(const PrototypeApp(sample: true));
     await t.pump(const Duration(milliseconds: 300));
     await t.pump();
     await t.tap(find.text('Skip'));
@@ -1397,7 +1445,7 @@ void main() {
   });
 
   testWidgets('the first page leans once to show it can be swiped', (t) async {
-    await t.pumpWidget(const PrototypeApp());
+    await t.pumpWidget(const PrototypeApp(sample: true));
     await t.pump(const Duration(milliseconds: 300));
     final pages = find.byType(PageView);
     double offset() => t.widget<PageView>(pages).controller!.offset;
@@ -1412,7 +1460,7 @@ void main() {
   });
 
   testWidgets('a tap cuts the opening short', (t) async {
-    await t.pumpWidget(const PrototypeApp());
+    await t.pumpWidget(const PrototypeApp(sample: true));
     await t.pump(const Duration(milliseconds: 300));
     await t.pump(const Duration(milliseconds: 500));
     expect(find.text('Skip'), findsNothing);
@@ -1424,7 +1472,9 @@ void main() {
 
   testWidgets('a tap skips the loading of later launches', (t) async {
     for (final ms in [100, 1200]) {
-      await t.pumpWidget(PrototypeApp(key: UniqueKey(), welcomed: true));
+      await t.pumpWidget(
+        PrototypeApp(key: UniqueKey(), welcomed: true, sample: true),
+      );
       await t.pump(Duration(milliseconds: ms));
       final middle = t.getCenter(find.byType(StrandLoading));
       await t.tapAt(middle);
@@ -1468,7 +1518,9 @@ void main() {
     for (final still in [false, true]) {
       t.platformDispatcher.accessibilityFeaturesTestValue =
           FakeAccessibilityFeatures(disableAnimations: still);
-      await t.pumpWidget(PrototypeApp(key: UniqueKey(), welcomed: true));
+      await t.pumpWidget(
+        PrototypeApp(key: UniqueKey(), welcomed: true, sample: true),
+      );
       var name = 0.0;
       for (var i = 0; i < 40; i++) {
         await t.pump(const Duration(milliseconds: 100));

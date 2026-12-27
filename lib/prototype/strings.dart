@@ -158,7 +158,6 @@ const _es = {
   'Step hidden': 'Paso oculto',
 
   // Sample data
-  'Saturday 26 December': 'Sábado 26 de diciembre',
   'Renew passport': 'Renovar el pasaporte',
   'The office only takes card payments.':
       'En la oficina solo aceptan pago con tarjeta.',

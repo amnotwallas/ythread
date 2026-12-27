@@ -2,10 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// In-memory sample data for the design prototypes.
-///
-/// Nothing here is persisted and none of it is meant to survive into the real
-/// implementation: it only lets the screens react to taps.
+/// Debug flag: fills the app with sample tasks and stops the clock at their
+/// afternoon. Off unless the app is run or built with
+/// `--dart-define=SAMPLE_DATA=true`.
+const sampleData = bool.fromEnvironment('SAMPLE_DATA');
+
 class SampleStep {
   SampleStep(this.text, {this.done = false});
   String text;
@@ -16,9 +17,10 @@ class SampleStep {
 enum Section { ideas, today, upcoming, someday }
 
 /// The sample data takes place on one afternoon.
-final today = DateTime(2026, 12, 26);
-final tomorrow = DateTime(2026, 12, 27);
-final _now = DateTime(2026, 12, 26, 16);
+DateTime? _afternoon;
+DateTime get _now => _afternoon ?? DateTime.now();
+DateTime get today => DateUtils.dateOnly(_now);
+DateTime get tomorrow => DateUtils.addDaysToDate(today, 1);
 
 /// Offered when something has no hour yet: nine, or the next one if it is for
 /// today.
@@ -95,10 +97,16 @@ class Reminder {
   bool seen;
 }
 
+/// What the prototype holds, in memory only: closing the app empties it.
 class SampleState extends ChangeNotifier {
-  final String date = 'Saturday 26 December';
+  SampleState({this.sample = sampleData}) {
+    _afternoon = sample ? DateTime(2026, 12, 26, 16) : null;
+  }
+  final bool sample;
 
-  final List<AgendaItem> agenda = [
+  late final List<AgendaItem> agenda = sample ? _samples() : [];
+
+  static List<AgendaItem> _samples() => [
     AgendaItem(
       'Renew passport',
       day: today,
@@ -154,8 +162,10 @@ class SampleState extends ChangeNotifier {
   ];
 
   late final _came = [
-    Reminder(agenda[0], const TimeOfDay(hour: 10, minute: 30)),
-    Reminder(agenda[2], const TimeOfDay(hour: 9, minute: 0), seen: true),
+    if (sample) ...[
+      Reminder(agenda[0], const TimeOfDay(hour: 10, minute: 30)),
+      Reminder(agenda[2], const TimeOfDay(hour: 9, minute: 0), seen: true),
+    ],
   ];
 
   /// Low-effort suggestions cycled through by overwhelmed mode.
@@ -179,7 +189,9 @@ class SampleState extends ChangeNotifier {
   /// Takes back the last completed step.
   VoidCallback? undo;
 
-  late AgendaItem current = agenda.first;
+  /// Before there is anything, a task that is not there.
+  late AgendaItem current =
+      agenda.firstOrNull ?? (AgendaItem('')..removed = true);
   String get taskTitle => current.title;
   String get note => current.note;
   List<SampleStep> get steps => current.steps;
@@ -400,9 +412,11 @@ class SampleState extends ChangeNotifier {
     _changed(item);
   });
 
-  /// Replaces the sample task with the step written at the end of the welcome.
+  /// Starts the step written at the end of the welcome.
   void beginWith(String step) {
-    agenda[0] = AgendaItem(step, day: today);
+    // It takes the place of the sample one.
+    if (sample) agenda.removeAt(0);
+    agenda.insert(0, AgendaItem(step, day: today));
     begin(agenda[0]);
   }
 

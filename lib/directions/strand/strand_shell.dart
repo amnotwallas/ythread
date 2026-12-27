@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../prototype/dates.dart';
 import '../../prototype/motion.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
@@ -136,7 +137,6 @@ class _StrandShellState extends State<StrandShell>
 
   @override
   Widget build(BuildContext context) {
-    final s = SampleScope.of(context);
     return PrimaryScrollController(
       controller: _scroll[tab],
       child: Scaffold(
@@ -148,9 +148,9 @@ class _StrandShellState extends State<StrandShell>
             Column(
               children: [
                 StrandHeader(switch (tab) {
-                  0 => s.date,
-                  1 => 'Agenda',
-                  _ => 'Reminders',
+                  0 => context.date(today),
+                  1 => context.tr('Agenda'),
+                  _ => context.tr('Reminders'),
                 }, walked: tab == 0),
                 Expanded(
                   child: Stack(
@@ -203,7 +203,7 @@ class StrandHeader extends StatelessWidget {
         Expanded(
           child: Relay(
             child: Text(
-              context.tr(title),
+              title,
               key: ValueKey(title),
               style: strandType(17, weight: 560),
             ),

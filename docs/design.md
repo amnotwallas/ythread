@@ -109,7 +109,7 @@ What is not for today, in three parts: Ideas, Upcoming and Someday.
 The reminders that arrived, and the ones coming up. Tapping one opens its task.
 
 - New ones are in bold until they are seen. A reminder goes away when its task is done or deleted, so there is nothing to clear.
-- They are sample data. The prototype sends no notifications.
+- The prototype sends no notifications, so the ones that arrived are only there with the sample data.
 
 ## The bottom piece
 
