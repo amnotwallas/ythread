@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../prototype/platform.dart';
 import '../../prototype/review_home.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/settings_model.dart';
@@ -35,6 +34,7 @@ class StrandSettings extends StatelessWidget {
         ],
       );
       const pad = EdgeInsets.fromLTRB(hang, 13, edge, 13);
+      const opens = EdgeInsets.fromLTRB(hang, 13, edge - 6, 13);
       return switch (r) {
         ThemeSetting() => Padding(
           padding: pad,
@@ -78,17 +78,28 @@ class StrandSettings extends StatelessWidget {
               ? () => showStrandLanguage(context)
               : () {},
           child: Padding(
-            padding: pad,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: 16,
-              runSpacing: 2,
+            padding: opens,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                label,
-                Text(
-                  languages.containsValue(value) ? value : context.tr(value),
-                  style: strandType(17, color: c.quiet, height: 1.35),
+                Expanded(
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 16,
+                    runSpacing: 2,
+                    children: [
+                      label,
+                      Text(
+                        languages.containsValue(value)
+                            ? value
+                            : context.tr(value),
+                        style: strandType(17, color: c.quiet, height: 1.35),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 6),
+                const StrandOpens(line: 17.5 * 1.3),
               ],
             ),
           ),
@@ -113,11 +124,11 @@ class StrandSettings extends StatelessWidget {
               ? () => Navigator.of(context).pushNamed('/review')
               : () {},
           child: Padding(
-            padding: pad,
+            padding: opens,
             child: Row(
               children: [
                 Expanded(child: label),
-                Icon(PIcon.forward(context), size: 20, color: c.quiet),
+                const StrandOpens(line: 17.5 * 1.3),
               ],
             ),
           ),

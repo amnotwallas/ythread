@@ -13,7 +13,11 @@ abstract final class PIcon {
   static IconData check(BuildContext c) =>
       isIOS(c) ? CupertinoIcons.checkmark_alt : Icons.check_rounded;
   static IconData forward(BuildContext c) =>
-      isIOS(c) ? CupertinoIcons.chevron_forward : Icons.arrow_forward_rounded;
+      isIOS(c) ? CupertinoIcons.chevron_forward : Icons.chevron_right_rounded;
+  static IconData add(BuildContext c) =>
+      isIOS(c) ? CupertinoIcons.add : Icons.add_rounded;
+  static IconData calendar(BuildContext c) =>
+      isIOS(c) ? CupertinoIcons.calendar : Icons.calendar_today_outlined;
   static IconData collapse(BuildContext c) => isIOS(c)
       ? CupertinoIcons.chevron_down
       : Icons.keyboard_arrow_down_rounded;

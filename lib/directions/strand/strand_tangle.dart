@@ -134,7 +134,7 @@ class _StrandOverwhelmedState extends State<StrandOverwhelmed>
                 ),
                 if (picks.length > 1) ...[
                   const SizedBox(height: 6),
-                  StrandTextButton(
+                  StrandSmallButton(
                     label: context.tr('Show me a different one'),
                     onTap: () {
                       setState(() => _turn++);

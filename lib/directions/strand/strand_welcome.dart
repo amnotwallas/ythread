@@ -323,7 +323,7 @@ class _StrandWelcomeState extends State<StrandWelcome>
                           // Keeps its place so the row does not jump.
                           Visibility.maintain(
                             visible: !_last,
-                            child: StrandTextButton(
+                            child: StrandSmallButton(
                               label: context.tr('Skip'),
                               onTap: _write,
                             ),
@@ -353,9 +353,8 @@ class _StrandWelcomeState extends State<StrandWelcome>
               alignment: Alignment.topRight,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-                child: StrandTextButton(
+                child: StrandSmallButton(
                   label: context.tr('Not now'),
-                  color: c.quiet,
                   onTap: _leave,
                 ),
               ),

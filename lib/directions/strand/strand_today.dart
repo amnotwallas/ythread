@@ -437,19 +437,24 @@ class _StrandTodayState extends State<StrandToday>
                     if (label != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          label,
-                          style: strandType(17, weight: 600, color: c.mark),
+                        child: _opens(label, c),
+                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: TextSwap(
+                            context.tr(s.nextStep),
+                            style: strandType(
+                              32,
+                              weight: 660,
+                              height: 1.2,
+                              spacing: -.2,
+                            ),
+                          ),
                         ),
-                      ),
-                    TextSwap(
-                      context.tr(s.nextStep),
-                      style: strandType(
-                        32,
-                        weight: 660,
-                        height: 1.2,
-                        spacing: -.2,
-                      ),
+                        if (label == null) const StrandOpens(line: 32 * 1.2),
+                      ],
                     ),
                     if (s.note.isNotEmpty)
                       Padding(
@@ -467,9 +472,12 @@ class _StrandTodayState extends State<StrandToday>
           Padding(
             padding: const EdgeInsets.fromLTRB(hang, 0, edge, 0),
             child: Wrap(
-              spacing: 20,
+              spacing: 10,
               children: [
-                _Chip('I’m stuck', () => showStrandUnstuck(context)),
+                StrandSmallButton(
+                  label: context.tr('I’m stuck'),
+                  onTap: () => showStrandUnstuck(context),
+                ),
                 _undoButton(s),
               ],
             ),
@@ -478,6 +486,18 @@ class _StrandTodayState extends State<StrandToday>
       ),
     );
   }
+
+  /// The line above a title that opens its task.
+  Widget _opens(String text, StrandColors c) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Flexible(
+        child: Text(text, style: strandType(17, weight: 600, color: c.mark)),
+      ),
+      const SizedBox(width: 3),
+      const StrandOpens(line: 17 * 1.4),
+    ],
+  );
 
   /// Between one task and the next.
   Widget _rest(SampleState s) => OnThread(
@@ -497,13 +517,9 @@ class _StrandTodayState extends State<StrandToday>
                   if (s.finished)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 4),
-                      child: Text(
+                      child: _opens(
                         context.tr('Finished'),
-                        style: strandType(
-                          17,
-                          weight: 600,
-                          color: StrandColors.of(context).mark,
-                        ),
+                        StrandColors.of(context),
                       ),
                     ),
                   Text(
@@ -535,10 +551,8 @@ class _StrandTodayState extends State<StrandToday>
     maintainSize: true,
     maintainAnimation: true,
     maintainState: true,
-    child: StrandTextButton(
+    child: StrandSmallButton(
       label: context.tr('Undo'),
-      color: StrandColors.of(context).mark,
-      align: Alignment.centerLeft,
       onTap: () => s.undo?.call(),
     ),
   );
@@ -573,10 +587,8 @@ class _StrandTodayState extends State<StrandToday>
                   ),
                 ),
                 if (s.picks.isNotEmpty)
-                  StrandTextButton(
+                  StrandSmallButton(
                     label: context.tr('Choose another'),
-                    color: c.mark,
-                    align: Alignment.centerRight,
                     onTap: () =>
                         strandPush<void>(context, const StrandOverwhelmed()),
                   ),
@@ -589,29 +601,6 @@ class _StrandTodayState extends State<StrandToday>
           ),
         ],
       ),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip(this.label, this.onTap);
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = StrandColors.of(context);
-    return TextButton(
-      onPressed: onTap,
-      style: TextButton.styleFrom(
-        backgroundColor: c.wash,
-        foregroundColor: c.mark,
-        minimumSize: const Size(48, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: strandType(16.5, weight: 620, height: 1.25),
-      ),
-      child: Text(context.tr(label)),
     );
   }
 }

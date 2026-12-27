@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../prototype/motion.dart';
 import '../../prototype/announce.dart';
+import '../../prototype/platform.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
 import 'strand_style.dart';
@@ -146,7 +147,7 @@ class _CaptureSheetState extends State<_CaptureSheet> {
                     hours: _timed,
                     onChanged: (when) => setState(() => _when = when),
                   ),
-                  _offers(context, c),
+                  _offers(context),
                 ],
               ),
             ),
@@ -161,29 +162,33 @@ class _CaptureSheetState extends State<_CaptureSheet> {
   }
 
   List<Widget> _words(BuildContext context, StrandColors c) {
-    const pad = EdgeInsets.fromLTRB(hang + 6, 0, edge, 0);
+    const pad = EdgeInsets.fromLTRB(hang, 0, edge, 0);
     return [
       CustomPaint(
         painter: _ForkPainter(c, goesOn: _noted || _steps.isNotEmpty),
         child: Padding(
           padding: pad.add(const EdgeInsets.symmetric(vertical: 8)),
-          child: TextField(
-            controller: _title,
-            autofocus: true,
-            minLines: 1,
-            maxLines: 4,
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _save(),
-            style: strandType(22, weight: 520, height: 1.3, color: c.ink),
-            decoration: InputDecoration(
-              border: InputBorder.none,
-              hintText: context.tr('What crossed your mind?'),
-              hintStyle: strandType(
-                22,
-                weight: 420,
-                height: 1.3,
-                color: c.quiet,
+          child: StrandField(
+            onSheet: true,
+            child: TextField(
+              controller: _title,
+              autofocus: true,
+              minLines: 1,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _save(),
+              style: strandType(22, weight: 520, height: 1.3, color: c.ink),
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.all(fieldPad),
+                hintText: context.tr('What crossed your mind?'),
+                hintStyle: strandType(
+                  22,
+                  weight: 420,
+                  height: 1.3,
+                  color: c.quiet,
+                ),
               ),
             ),
           ),
@@ -200,6 +205,7 @@ class _CaptureSheetState extends State<_CaptureSheet> {
               label: 'Add a note',
               hint: true,
               starts: true,
+              onSheet: true,
               style: strandType(17, weight: 480, color: c.ink),
               onChanged: (text) => _note = text,
             ),
@@ -219,6 +225,7 @@ class _CaptureSheetState extends State<_CaptureSheet> {
             child: StrandWords(
               step.text,
               label: 'Step',
+              onSheet: true,
               style: StrandAddStep.type(c.ink),
               onLeft: (text) => text.isEmpty
                   ? setState(() => _steps.remove(step))
@@ -233,6 +240,7 @@ class _CaptureSheetState extends State<_CaptureSheet> {
           padding: pad,
           child: StrandAddStep(
             starts: true,
+            onSheet: true,
             onAdd: (text) => setState(() => _steps.add(SampleStep(text))),
           ),
         ),
@@ -240,9 +248,10 @@ class _CaptureSheetState extends State<_CaptureSheet> {
   }
 
   /// What it can also have. Each goes to its own place once it is asked for.
-  Widget _offers(BuildContext context, StrandColors c) => Padding(
+  Widget _offers(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: edge),
     child: Wrap(
+      spacing: 8,
       children: [
         for (final (label, used, ask) in [
           ('Note', _noted, () => setState(() => _noted = true)),
@@ -250,15 +259,10 @@ class _CaptureSheetState extends State<_CaptureSheet> {
           ('Remind me', _timed, _remind),
         ])
           if (!used)
-            TextButton(
-              onPressed: ask,
-              style: TextButton.styleFrom(
-                foregroundColor: c.mark,
-                minimumSize: const Size(48, 48),
-                padding: const EdgeInsets.symmetric(horizontal: 11),
-                textStyle: strandType(17, weight: 540, height: 1.2),
-              ),
-              child: Text(context.tr(label)),
+            StrandSmallButton(
+              icon: PIcon.add(context),
+              label: context.tr(label),
+              onTap: ask,
             ),
       ],
     ),
@@ -380,36 +384,36 @@ class _BranchPainter extends CustomPainter {
 
 /// One choice in a sheet. It closes the sheet and hands [choice] back.
 class StrandSheetRow extends StatelessWidget {
-  const StrandSheetRow(
-    this.text,
-    this.choice, {
-    super.key,
-    this.action = false,
-  });
+  const StrandSheetRow(this.text, this.choice, {super.key, this.opens = false});
   final String text;
   final VoidCallback choice;
 
-  /// Something to do, rather than one of several answers.
-  final bool action;
+  /// It leads to another screen.
+  final bool opens;
 
   @override
   Widget build(BuildContext context) {
     final c = StrandColors.of(context);
-    return Semantics(
-      button: true,
-      child: InkWell(
-        onTap: () => Navigator.of(context).pop(choice),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(28, 16, 28, 16),
-          child: Text(
-            context.tr(text),
-            style: strandType(
-              18,
-              weight: action ? 620 : 520,
-              height: 1.35,
-              color: action ? c.mark : c.ink,
-            ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: edge, vertical: 4),
+      child: TextButton(
+        onPressed: () => Navigator.of(context).pop(choice),
+        style: TextButton.styleFrom(
+          backgroundColor: c.wash,
+          foregroundColor: c.mark,
+          minimumSize: const Size(48, 52),
+          padding: const EdgeInsets.fromLTRB(16, 13, 12, 13),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
           ),
+          textStyle: strandType(17.5, weight: 560, height: 1.35),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: Text(context.tr(text))),
+            if (opens) const StrandOpens(line: 17.5 * 1.35),
+          ],
         ),
       ),
     );
@@ -433,7 +437,6 @@ class _UnstuckSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = StrandColors.of(context);
     final s = SampleScope.of(context);
     return SingleChildScrollView(
       padding: EdgeInsets.only(
@@ -456,8 +459,8 @@ class _UnstuckSheet extends StatelessWidget {
           for (final step in s.current.smaller)
             StrandSheetRow(step, () => s.update(() => s.smallerStep = step)),
           if (s.easy.isNotEmpty) ...[
-            Divider(height: 17, indent: 28, endIndent: 28, color: c.rule),
-            StrandSheetRow('Switch to an easier task', change, action: true),
+            const SizedBox(height: 12),
+            StrandSheetRow('Switch to an easier task', change, opens: true),
           ],
         ],
       ),

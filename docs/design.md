@@ -30,6 +30,21 @@ The line needs care in right-to-left layouts and very long lists. Home-screen wi
 
 Type is Atkinson Hyperlegible Next, made for the Braille Institute to keep similar letters distinguishable.
 
+## What can be touched
+
+Words that only inform have no shape. Anything else says what it does:
+
+| Looks like | What it does |
+| --- | --- |
+| Words in a field | They can be rewritten there |
+| Words on a filled shape | A button |
+| A row with an arrow | It opens something |
+| A plus | It adds something |
+
+- The main action is the only green button. The rest share one quieter fill.
+- "Add a step" becomes a field once someone writes in it. Until then it would look like one more step.
+- The whole row or field answers, not only its words.
+
 ## One kind of thing
 
 There are only tasks. What someone writes down is a task from the start; an idea is one that has no day yet. So nothing has to be converted, and every one opens the same screen.

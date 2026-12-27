@@ -72,7 +72,7 @@ class StrandTask extends StatelessWidget {
                 OnThread(
                   above: begun,
                   below: begun,
-                  padding: const EdgeInsets.fromLTRB(hang, 16, edge, 4),
+                  padding: StrandField.on.copyWith(top: 16, bottom: 4),
                   child: StrandWords(
                     context.tr(item.title),
                     label: 'Name',
@@ -93,7 +93,7 @@ class StrandTask extends StatelessWidget {
                   above: begun,
                   below: begun,
                   after: steps.firstOrNull?.text,
-                  padding: const EdgeInsets.fromLTRB(hang, 0, edge, 8),
+                  padding: StrandField.on.copyWith(bottom: 8),
                   child: StrandWords(
                     context.tr(item.note),
                     label: 'Add a note',
@@ -142,15 +142,14 @@ class StrandTask extends StatelessWidget {
                         const SizedBox()
                       else
                         Flexible(
-                          child: StrandTextButton(
+                          child: StrandSmallButton(
                             label: context.tr('Already done'),
                             onTap: () => close(() => s.setDone(item, true)),
                           ),
                         ),
                       Flexible(
-                        child: StrandTextButton(
+                        child: StrandSmallButton(
                           label: context.tr('Delete'),
-                          color: c.quiet,
                           onTap: () => close(() => s.remove(item)),
                         ),
                       ),
@@ -172,31 +171,26 @@ class _When extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = StrandColors.of(context);
-    final idea = item.section == Section.ideas;
-    return Semantics(
-      button: true,
-      child: InkWell(
-        onTap: () {
-          FocusScope.of(context).unfocus();
-          showStrandWhen(context, item);
-        },
-        child: OnThread(
-          above: strand,
-          below: strand,
-          knot: item.time == null ? Knot.none : Knot.time,
-          knotY: 12 + MediaQuery.textScalerOf(context).scale(17) * .7,
-          padding: const EdgeInsets.fromLTRB(hang, 12, edge, 12),
-          child: SizedBox(
-            width: double.infinity,
-            child: Text(
-              switch (item.day) {
-                null => context.tr(idea ? 'Add a date' : 'Someday'),
-                final day => context.dayAndHour(day, item.time),
-              },
-              style: strandType(17, weight: 520, color: idea ? c.empty : c.ink),
+    return OnThread(
+      above: strand,
+      below: strand,
+      knot: item.time == null ? Knot.none : Knot.time,
+      knotY: 4 + StrandSmallButton.height(context) / 2,
+      padding: const EdgeInsets.fromLTRB(hang, 4, edge, 4),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: StrandSmallButton(
+          icon: PIcon.calendar(context),
+          label: switch (item.day) {
+            null => context.tr(
+              item.section == Section.ideas ? 'Add a date' : 'Someday',
             ),
-          ),
+            final day => context.dayAndHour(day, item.time),
+          },
+          onTap: () {
+            FocusScope.of(context).unfocus();
+            showStrandWhen(context, item);
+          },
         ),
       ),
     );
@@ -226,6 +220,7 @@ class _StepRow extends StatelessWidget {
           seed: step.text,
           before: before?.text,
           after: steps.elementAtOrNull(index + 1)?.text,
+          padding: StrandField.on,
           child: StrandWords(
             context.tr(step.text),
             label: 'Step',
@@ -241,7 +236,7 @@ class _StepRow extends StatelessWidget {
           left: 0,
           top: 0,
           bottom: 0,
-          width: hang - 4,
+          width: hang - fieldPad,
           child: Semantics(
             checked: step.done,
             label: context.tr(step.text),
@@ -266,6 +261,7 @@ class _AddStep extends StatelessWidget {
       below: Strand.none,
       knotY: StrandAddStep.middle(context),
       before: last?.text,
+      padding: StrandField.on,
       child: StrandAddStep(
         onAdd: (text) => SampleScope.of(context).addStep(item, text),
       ),

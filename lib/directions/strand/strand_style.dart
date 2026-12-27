@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -223,30 +225,63 @@ class StrandButton extends StatelessWidget {
   }
 }
 
-class StrandTextButton extends StatelessWidget {
-  const StrandTextButton({
+/// Any other action. Its fill says that it can be pressed.
+class StrandSmallButton extends StatelessWidget {
+  const StrandSmallButton({
     super.key,
     required this.label,
+    this.icon,
     required this.onTap,
-    this.color,
-    this.align,
   });
   final String label;
+  final IconData? icon;
   final VoidCallback onTap;
-  final Color? color;
-  final Alignment? align;
+
+  static const _size = 16.0, _pad = 8.0;
+
+  /// The room it takes with one line of text, which is more than its fill.
+  static double height(BuildContext context) => math.max(
+    48,
+    MediaQuery.textScalerOf(context).scale(_size) * 1.25 + _pad * 2,
+  );
 
   @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: onTap,
-    style: TextButton.styleFrom(
-      foregroundColor: color ?? StrandColors.of(context).ink,
-      minimumSize: const Size(48, 48),
-      alignment: align,
-      padding: EdgeInsets.symmetric(horizontal: align == null ? 12 : 0),
-      textStyle: strandType(16.5, weight: 560, height: 1.25),
+  Widget build(BuildContext context) {
+    final c = StrandColors.of(context);
+    final style = TextButton.styleFrom(
+      backgroundColor: c.wash,
+      foregroundColor: c.mark,
+      minimumSize: const Size(48, 40),
+      tapTargetSize: MaterialTapTargetSize.padded,
+      padding: EdgeInsets.fromLTRB(icon == null ? 15 : 12, _pad, 15, _pad),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      textStyle: strandType(_size, weight: 600, height: 1.25),
+    );
+    return icon == null
+        ? TextButton(onPressed: onTap, style: style, child: Text(label))
+        : TextButton.icon(
+            onPressed: onTap,
+            style: style,
+            icon: Icon(icon, size: 19),
+            label: Text(label),
+          );
+  }
+}
+
+/// Says that a row opens something. [line] is the height of the text it goes
+/// with.
+class StrandOpens extends StatelessWidget {
+  const StrandOpens({super.key, required this.line});
+  final double line;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: MediaQuery.textScalerOf(context).scale(line),
+    child: Icon(
+      PIcon.forward(context),
+      size: 20,
+      color: StrandColors.of(context).quiet,
     ),
-    child: Text(label),
   );
 }
 

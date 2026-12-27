@@ -69,39 +69,50 @@ class StrandRow extends StatelessWidget {
       turn: idea ? item.turn : null,
       before: seed(before),
       after: seed(after),
-      padding: const EdgeInsets.fromLTRB(hang, _pad, edge, _pad),
+      padding: const EdgeInsets.fromLTRB(hang, _pad, edge - 6, _pad),
       child: Visibility.maintain(
         visible: !item.removed,
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Text(
-                context.tr(item.title),
-                style:
-                    strandType(
-                      18,
-                      weight: 500,
-                      height: 1.35,
-                      color: off ? c.quiet : c.ink,
-                    ).copyWith(
-                      decoration: item.done ? TextDecoration.lineThrough : null,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(
+                    child: Text(
+                      context.tr(item.title),
+                      style:
+                          strandType(
+                            18,
+                            weight: 500,
+                            height: 1.35,
+                            color: off ? c.quiet : c.ink,
+                          ).copyWith(
+                            decoration: item.done
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
                     ),
+                  ),
+                  if (when case final text?) ...[
+                    const SizedBox(width: 14),
+                    Text(
+                      text,
+                      style: strandType(
+                        16,
+                        weight: item.timed && !off ? 660 : 420,
+                        height: 1.35,
+                        color: item.timed && !off ? c.ink : c.quiet,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
-            if (when case final text?) ...[
-              const SizedBox(width: 14),
-              Text(
-                text,
-                style: strandType(
-                  16,
-                  weight: item.timed && !off ? 660 : 420,
-                  height: 1.35,
-                  color: item.timed && !off ? c.ink : c.quiet,
-                ),
-              ),
-            ],
+            const SizedBox(width: 6),
+            const StrandOpens(line: 18 * 1.35),
           ],
         ),
       ),
@@ -152,12 +163,11 @@ class _Removed extends StatelessWidget {
                     ),
                   ),
                 ),
-                StrandTextButton(
+                StrandSmallButton(
                   label: context.tr('Undo'),
-                  color: c.mark,
                   onTap: () => SampleScope.of(context).restore(item),
                 ),
-                const SizedBox(width: edge - 12),
+                const SizedBox(width: edge),
               ],
             ),
           ),

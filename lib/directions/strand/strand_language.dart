@@ -12,23 +12,16 @@ class StrandLanguageButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = StrandColors.of(context);
     final now = languages[Localizations.localeOf(context).languageCode]!;
     return Semantics(
       button: true,
       label: context.tr('Language: {0}', [now]),
       excludeSemantics: true,
       onTap: () => showStrandLanguage(context),
-      child: TextButton.icon(
-        onPressed: () => showStrandLanguage(context),
-        style: TextButton.styleFrom(
-          foregroundColor: c.ink,
-          minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          textStyle: strandType(16.5, weight: 560, height: 1.25),
-        ),
-        icon: Icon(PIcon.language(context), size: 21, color: c.mark),
-        label: Text(now),
+      child: StrandSmallButton(
+        icon: PIcon.language(context),
+        label: now,
+        onTap: () => showStrandLanguage(context),
       ),
     );
   }

@@ -464,17 +464,26 @@ class _StrandWhenState extends State<StrandWhen> {
                 child: Row(
                   children: [
                     Expanded(child: Text(context.tr('Time'), style: label)),
-                    Text(
-                      time == null ? context.tr('No time') : context.hour(time),
-                      style: strandType(
-                        17.5,
-                        weight: time == null ? 420 : 640,
-                        height: 1.3,
-                        color: hours
-                            ? c.mark
-                            : time == null
-                            ? c.quiet
-                            : c.ink,
+                    // Looks like the buttons, but the whole row answers.
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.wash,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        time == null
+                            ? context.tr('No time')
+                            : context.hour(time),
+                        style: strandType(
+                          16.5,
+                          weight: 600,
+                          height: 1.3,
+                          color: c.mark,
+                        ),
                       ),
                     ),
                   ],
@@ -549,11 +558,7 @@ class _Wheel extends StatelessWidget {
             ),
           ),
         ),
-        StrandTextButton(
-          label: context.tr('No time'),
-          color: c.mark,
-          onTap: onNone,
-        ),
+        StrandSmallButton(label: context.tr('No time'), onTap: onNone),
       ],
     );
   }

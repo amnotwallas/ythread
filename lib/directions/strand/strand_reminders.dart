@@ -88,30 +88,43 @@ class _Row extends StatelessWidget {
                 below: Strand.ahead,
                 knot: bell ? Knot.none : Knot.time,
                 knotY: middle,
-                padding: const EdgeInsets.fromLTRB(hang, 13, edge, 13),
+                padding: const EdgeInsets.fromLTRB(hang, 13, edge - 6, 13),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Text(
-                        context.tr(item.title),
-                        style: strandType(
-                          18,
-                          weight: fresh ? 680 : 500,
-                          height: 1.35,
-                          color: c.ink,
-                        ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              context.tr(item.title),
+                              style: strandType(
+                                18,
+                                weight: fresh ? 680 : 500,
+                                height: 1.35,
+                                color: c.ink,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Flexible(
+                            flex: 0,
+                            child: Text(
+                              when,
+                              style: strandType(
+                                16,
+                                height: 1.35,
+                                color: c.quiet,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    Flexible(
-                      flex: 0,
-                      child: Text(
-                        when,
-                        style: strandType(16, height: 1.35, color: c.quiet),
-                      ),
-                    ),
+                    const SizedBox(width: 6),
+                    const StrandOpens(line: 18 * 1.35),
                   ],
                 ),
               ),
