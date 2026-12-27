@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ythread/app.dart';
 import 'package:ythread/directions/strand/strand_live_snail.dart';
 import 'package:ythread/directions/strand/strand_opening.dart';
+import 'package:ythread/directions/strand/strand_shell.dart';
 import 'package:ythread/directions/strand/strand_snail_path.dart';
 import 'package:ythread/directions/strand/strand_style.dart';
 import 'package:ythread/directions/strand/strand_walk.dart';
@@ -1418,6 +1419,26 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 450));
     expect(find.text('Skip').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('a tap skips the loading of later launches', (t) async {
+    for (final ms in [100, 1200]) {
+      await t.pumpWidget(PrototypeApp(key: UniqueKey(), welcomed: true));
+      await t.pump(Duration(milliseconds: ms));
+      final middle = t.getCenter(find.byType(StrandLoading));
+      await t.tapAt(middle);
+      await t.pump(const Duration(milliseconds: 50));
+      // A second tap neither opens it again nor lands on Today.
+      await t.tapAt(middle);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.byType(StrandLoading), findsNothing, reason: '$ms');
+      expect(find.text('Resume').hitTestable(), findsOneWidget);
+      // What was left of the loading does not open anything either.
+      await t.pump(const Duration(seconds: 4));
+      expect(find.byType(StrandShell, skipOffstage: false), findsOneWidget);
+      expect(_state(t).running, isFalse);
+    }
   });
 
   testWidgets('later launches show the name and open Today', (t) async {

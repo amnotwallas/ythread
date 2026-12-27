@@ -77,6 +77,8 @@ class _StrandLoadingState extends State<StrandLoading>
     duration: const Duration(milliseconds: 2350),
   );
 
+  bool _left = false;
+
   @override
   void initState() {
     super.initState();
@@ -92,7 +94,13 @@ class _StrandLoadingState extends State<StrandLoading>
     } else {
       await _c.forward().orCancel.catchError((_) {});
     }
-    if (!mounted) return;
+    _leave();
+  }
+
+  /// At the end, or as soon as someone touches the screen.
+  void _leave() {
+    if (!mounted || _left) return;
+    _left = true;
     unawaited(
       Navigator.of(context)
           .pushReplacement(_clearTo(context, const StrandShell())),
@@ -109,24 +117,29 @@ class _StrandLoadingState extends State<StrandLoading>
   Widget build(BuildContext context) => Scaffold(
     body: Semantics(
       label: context.tr('Opening yThread'),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final stage = Stage(box.biggest, MediaQuery.viewPaddingOf(context));
-          return AnimatedBuilder(
-            animation: _c,
-            builder: (context, _) {
-              final t = _c.value * _seconds;
-              return CustomPaint(
-                size: Size.infinite,
-                painter: SnailPainter(
-                  StrandColors.of(context),
-                  stage.opening(t),
-                  name: t,
-                ),
-              );
-            },
-          );
-        },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: _leave,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final stage = Stage(box.biggest, MediaQuery.viewPaddingOf(context));
+            return AnimatedBuilder(
+              animation: _c,
+              builder: (context, _) {
+                final t = _c.value * _seconds;
+                return CustomPaint(
+                  size: Size.infinite,
+                  painter: SnailPainter(
+                    StrandColors.of(context),
+                    stage.opening(t),
+                    name: t,
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ),
     ),
   );
