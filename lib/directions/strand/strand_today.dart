@@ -19,7 +19,8 @@ import 'strand_thread.dart';
 import 'strand_walk.dart';
 
 /// Answers one question: what do I do now? The dock below carries the action,
-/// and the rest of the day waits further down the thread.
+/// the rest of the day waits further down the thread, and what is finished is
+/// further up.
 class StrandToday extends StatefulWidget {
   const StrandToday({super.key, required this.here});
 
@@ -40,6 +41,7 @@ class _StrandTodayState extends State<StrandToday>
   // Another task is another page and another path, further down the thread.
   GlobalKey _key = GlobalKey();
   GlobalKey<SnailPathState> _snail = GlobalKey();
+  final _here = GlobalKey(), _latest = GlobalKey();
   late _Page _page;
   late bool _goesOn;
   late ThreadJoint _into;
@@ -91,7 +93,16 @@ class _StrandTodayState extends State<StrandToday>
       _walk.animateTo(StrandWalk.seconds, duration: _seconds(rest / 2));
       return;
     }
+    final scroll = PrimaryScrollController.of(context);
+    // Someone is looking at what is finished, further up.
+    final up = scroll.hasClients && scroll.offset < 0;
+    if (up) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && scroll.hasClients) scroll.jumpTo(0);
+      });
+    }
     final walks =
+        !up &&
         _left == null &&
         widget.here &&
         s.running &&
@@ -190,118 +201,155 @@ class _StrandTodayState extends State<StrandToday>
     final next = s.busy ? null : s.next;
     final rest = [
       for (final item in s.all(Section.today))
-        if (item != next) item,
+        if (item != next && !item.done) item,
     ];
     // The row after the first one shows its top half, so that the day is seen
     // to go on. The room is the same whatever fills it, or the snail would move.
     final room = StrandRow.height(context) * 1.65;
     final left = _left;
+    // The page the snail is leaving takes that room until it arrives.
+    final behind = left == null ? s.behind : const <AgendaItem>[];
     return Column(
       children: [
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final first = next ?? rest.firstOrNull;
-              _goesOn = first != null;
-              _into = OnThread.into(StrandRow.seed(first));
-              _page = (
-                head: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    OnThread(
-                      below: _trail,
-                      child: SizedBox(
-                        height: ((box.maxHeight - 560) * .25).clamp(0, 40),
-                      ),
-                    ),
-                    if (s.busy) _step(s, _trail) else _rest(s),
-                  ],
-                ),
-                below: [
-                  if (next != null) _suggestion(s, next, rest.firstOrNull),
-                  for (final (i, item) in rest.indexed)
-                    StrandRow(
-                      item,
-                      key: ObjectKey(item),
-                      lag: Arrive.detour,
-                      when: item.time == null ? null : context.hour(item.time!),
-                      before: i == 0 ? next : rest[i - 1],
-                      after: rest.elementAtOrNull(i + 1),
-                      last: i == rest.length - 1,
-                      onTap: () => _open(item),
-                    ),
-                ],
-              );
-              final height = math.max(0.0, box.maxHeight - room);
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  ClipRect(
-                    clipBehavior: left == null ? Clip.none : Clip.hardEdge,
-                    child: SingleChildScrollView(
-                      child: AnimatedBuilder(
-                        animation: _walk,
-                        builder: (context, pages) => Transform.translate(
-                          offset: Offset(0, switch (left) {
-                            null => 0,
-                            final left =>
-                              (left.height - left.scrolled) *
-                                      (1 - StrandWalk.page(_walk.value)) +
-                                  _held,
-                          }),
-                          child: pages,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              LayoutBuilder(
+                builder: (context, box) {
+                  final first = next ?? rest.firstOrNull;
+                  _goesOn = first != null;
+                  _into = OnThread.into(StrandRow.seed(first));
+                  _page = (
+                    head: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        OnThread(
+                          below: _trail,
+                          child: SizedBox(
+                            height: ((box.maxHeight - 560) * .25).clamp(0, 40),
+                          ),
                         ),
-                        child: Stack(
-                          fit: StackFit.passthrough,
-                          clipBehavior: Clip.none,
-                          children: [
-                            if (left != null)
-                              _sheet(
-                                left.key,
-                                left.page,
-                                height,
-                                const SizedBox.expand(),
-                                top: -left.height,
-                              ),
-                            _sheet(_key, _page, height, _path(s)),
-                            if (left != null)
-                              Positioned.fill(
-                                child: IgnorePointer(
-                                  child: CustomPaint(
-                                    painter: StrandWalk(
-                                      StrandColors.of(context),
-                                      clock: _walk,
-                                      from: left.snail,
-                                      to: () => _box(
-                                        _snail,
-                                        _key.currentContext!.findRenderObject()!
-                                            as RenderBox,
-                                      ),
-                                      into: _into,
-                                      place: (
-                                        front: _set!.progress,
-                                        shell: _set!.progress,
-                                        loop: _set!.more ? 1 : 0,
-                                      ),
-                                    ),
+                        if (s.busy) _step(s, _trail) else _rest(s),
+                      ],
+                    ),
+                    below: [
+                      if (next != null) _suggestion(s, next, rest.firstOrNull),
+                      for (final (i, item) in rest.indexed)
+                        StrandRow(
+                          item,
+                          key: ObjectKey(item),
+                          lag: Arrive.detour,
+                          when: item.time == null
+                              ? null
+                              : context.hour(item.time!),
+                          before: i == 0 ? next : rest[i - 1],
+                          after: rest.elementAtOrNull(i + 1),
+                          last: i == rest.length - 1,
+                          onTap: () => _open(item),
+                        ),
+                    ],
+                  );
+                  final height = math.max(0.0, box.maxHeight - room);
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ClipRect(
+                        clipBehavior: left == null ? Clip.none : Clip.hardEdge,
+                        child: CustomScrollView(
+                          // What is finished grows upwards from here, so it never
+                          // moves the step.
+                          center: _here,
+                          slivers: [
+                            SliverList.list(
+                              children: [
+                                for (final (i, item) in behind.indexed)
+                                  StrandRow(
+                                    item,
+                                    key: i == 0 ? _latest : ObjectKey(item),
+                                    walked: true,
+                                    tied: i > 0,
+                                    onTap: () => _open(item),
                                   ),
+                              ],
+                            ),
+                            SliverToBoxAdapter(
+                              key: _here,
+                              child: AnimatedBuilder(
+                                animation: _walk,
+                                builder: (context, pages) =>
+                                    Transform.translate(
+                                      offset: Offset(0, switch (left) {
+                                        null => 0,
+                                        final left =>
+                                          (left.height - left.scrolled) *
+                                                  (1 -
+                                                      StrandWalk.page(
+                                                        _walk.value,
+                                                      )) +
+                                              _held,
+                                      }),
+                                      child: pages,
+                                    ),
+                                child: Stack(
+                                  fit: StackFit.passthrough,
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    if (left != null)
+                                      _sheet(
+                                        left.key,
+                                        left.page,
+                                        height,
+                                        const SizedBox.expand(),
+                                        top: -left.height,
+                                      ),
+                                    _sheet(_key, _page, height, _path(s)),
+                                    if (left != null)
+                                      Positioned.fill(
+                                        child: IgnorePointer(
+                                          child: CustomPaint(
+                                            painter: StrandWalk(
+                                              StrandColors.of(context),
+                                              clock: _walk,
+                                              from: left.snail,
+                                              to: () => _box(
+                                                _snail,
+                                                _key.currentContext!
+                                                        .findRenderObject()!
+                                                    as RenderBox,
+                                              ),
+                                              into: _into,
+                                              place: (
+                                                front: _set!.progress,
+                                                shell: _set!.progress,
+                                                loop: _set!.more ? 1 : 0,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
+                            ),
                           ],
                         ),
                       ),
-                    ),
-                  ),
-                  if (left != null)
-                    Align(
-                      alignment: Alignment.topCenter,
-                      child: StrandVeil(
-                        _walk.drive(Animatable.fromCallback(StrandWalk.veil)),
-                      ),
-                    ),
-                ],
-              );
-            },
+                      if (left != null)
+                        Align(
+                          alignment: Alignment.topCenter,
+                          child: StrandVeil(
+                            _walk.drive(
+                              Animatable.fromCallback(StrandWalk.veil),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+              _knot(behind.firstOrNull),
+            ],
           ),
         ),
         SizedBox(
@@ -310,6 +358,37 @@ class _StrandTodayState extends State<StrandToday>
       ],
     );
   }
+
+  /// The knot of the last thing finished. While its row is out of sight it stays
+  /// at the top of the thread, to say that there is something further up.
+  Widget _knot(AgendaItem? item) {
+    final scroll = PrimaryScrollController.of(context);
+    return IgnorePointer(
+      child: ClipRect(
+        child: AnimatedBuilder(
+          animation: scroll,
+          builder: (context, _) {
+            final offset = scroll.hasClients ? scroll.offset : 0.0;
+            final row = _latest.currentContext?.findRenderObject();
+            final up = row is RenderBox && row.hasSize
+                ? row.size.height - StrandRow.middle(context)
+                : double.infinity;
+            return OnThread(
+              above: Strand.none,
+              below: Strand.none,
+              knot: item == null || item.removed ? Knot.none : Knot.done,
+              knotY: offset < 0
+                  ? math.max(_peek, -offset - up)
+                  : _peek - offset,
+              child: const SizedBox.expand(),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  static const _peek = 14.0;
 
   /// While the snail walks here, the thread is drawn as it goes.
   Strand get _trail => _left == null ? Strand.done : Strand.none;

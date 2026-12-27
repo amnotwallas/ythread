@@ -58,7 +58,7 @@ There are only tasks. What someone writes down is a task from the start; an idea
 
 ## Today
 
-Today answers one question: what do I do now? It shows the step, its note and a way out if you are stuck. What follows peeks out above the bottom piece, and the rest of the day is further down the same thread.
+Today answers one question: what do I do now? It shows the step, its note and a way out if you are stuck. What follows peeks out above the bottom piece, and the rest of the day is further down the same thread. What is finished is further up, along the trail.
 
 - "2 of 4" replaces the list of steps. Tapping the step opens its task, where any step can be marked or unmarked.
 - "I'm stuck" is the only way out. It offers smaller steps, or switching to an easier task.
@@ -69,6 +69,7 @@ Today answers one question: what do I do now? It shows the step, its note and a 
 - Paused, it sleeps in its shell, right where you left it. Running, it is out with its head up.
 - It answers a touch, once. Asleep, it puts its head out and goes back to sleep; awake, it draws into its shell and comes out again. It starts nothing and rewards nothing, and with reduced motion it changes place without moving.
 - It keeps the same ground whatever the step says. The main action stays in view while Today scrolls.
+- What was finished today is a knot on the trail, the last one closest. It is out of sight until someone scrolls up, and it never moves the step. While it is out of sight the last knot stays at the top of the thread, to say that there is something there. It is not a count, and with nothing finished it does not show.
 - A finished or deleted task leaves one suggestion above the rest of the day.
 - "Step done" takes the place of Resume, so a tap right after another is ignored, and a finished step can be undone.
 

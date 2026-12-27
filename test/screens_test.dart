@@ -663,6 +663,75 @@ void main() {
     }
   });
 
+  testWidgets(
+    'what is finished today is further up',
+    (t) async {
+      for (final (size, text) in [
+        (const Size(412, 915), 1.0),
+        (const Size(360, 640), 1.6),
+      ]) {
+        await _open(t, '/today', size: size, text: text);
+        const step = 'Find the old passport in the blue folder';
+        final trash = _item(t, 'Take out the trash');
+        final plants = _item(t, 'Water the balcony plants');
+        final place = t.getRect(find.text(step));
+        final scroll = t.state<ScrollableState>(
+          find.byType(Scrollable).hitTestable().first,
+        );
+        expect(scroll.position.minScrollExtent, 0);
+
+        // Finishing something else leaves the step where it is.
+        _state(t)
+          ..setDone(plants, true)
+          ..setDone(trash, true);
+        await t.pumpAndSettle();
+        expect(t.getRect(find.text(step)), place, reason: '$size');
+        expect(find.text(trash.title).hitTestable(), findsNothing);
+
+        await t.dragFrom(place.center, const Offset(0, 260));
+        await t.pumpAndSettle();
+        // The last one is the closest.
+        final last = find.text(trash.title).hitTestable();
+        expect(last, findsOneWidget);
+        expect(
+          t.getRect(find.text(plants.title)).bottom,
+          lessThan(t.getRect(last).top),
+        );
+        expect(t.takeException(), isNull);
+
+        // It opens like any other, and can go back to what is left.
+        await t.tap(last);
+        await t.pumpAndSettle();
+        await t.tap(find.text('Mark as not done'));
+        await t.pumpAndSettle();
+        await t.tap(find.byTooltip('Close'));
+        await t.pumpAndSettle();
+        expect(_state(t).behind, [plants]);
+        expect(_state(t).waiting, contains(trash));
+
+        // Touching Today leads back to the step.
+        await t.tap(find.text('Today').hitTestable().last);
+        await t.pumpAndSettle();
+        expect(t.getRect(find.text(step)), place);
+
+        // So does starting something from up there.
+        await t.dragFrom(place.center, const Offset(0, 260));
+        await t.pumpAndSettle();
+        expect(scroll.position.pixels, lessThan(0));
+        _state(t).begin(trash);
+        await t.pumpAndSettle();
+        expect(scroll.position.pixels, 0);
+        expect(find.text(trash.title).hitTestable(), findsOneWidget);
+        expect(t.takeException(), isNull);
+        await t.pumpWidget(const SizedBox());
+      }
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
   group('the snail on Today', () {
     final path = find.byType(SnailPath);
     SnailPathPainter painter(WidgetTester t) =>
@@ -807,10 +876,7 @@ void main() {
         (const Size(800, 1200), 1.0),
       ]) {
         await _open(t, '/today', size: size, text: text);
-        await t.drag(
-          find.byType(SingleChildScrollView).first,
-          const Offset(0, -60),
-        );
+        await t.drag(find.byType(CustomScrollView).first, const Offset(0, -60));
         await t.pumpAndSettle();
         final before = snail(t);
         await start(t, 'Send the invoice to Marta');

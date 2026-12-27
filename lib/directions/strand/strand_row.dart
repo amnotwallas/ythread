@@ -18,6 +18,8 @@ class StrandRow extends StatelessWidget {
     this.before,
     this.after,
     this.last = false,
+    this.walked = false,
+    this.tied = true,
     this.lag = 0,
     required this.onTap,
   });
@@ -29,10 +31,20 @@ class StrandRow extends StatelessWidget {
 
   /// The thread ends here.
   final bool last;
+
+  /// The snail has been here, so the thread is taut.
+  final bool walked;
+
+  /// Whether a finished one has its knot here.
+  final bool tied;
   final double lag;
   final VoidCallback onTap;
 
   static const _pad = 13.0;
+
+  /// Where its knot goes, beside its first line.
+  static double middle(BuildContext context) =>
+      _pad + MediaQuery.textScalerOf(context).scale(18) * .675;
 
   static double height(BuildContext context) =>
       _pad * 2 + MediaQuery.textScalerOf(context).scale(18) * 1.35;
@@ -53,9 +65,13 @@ class StrandRow extends StatelessWidget {
     final off = item.done || item.removed;
     final row = OnThread(
       lag: lag,
-      above: Strand.ahead,
-      below: last ? Strand.none : Strand.ahead,
-      knot: item.removed
+      above: walked ? Strand.done : Strand.ahead,
+      below: walked
+          ? Strand.done
+          : last
+          ? Strand.none
+          : Strand.ahead,
+      knot: item.removed || !tied
           ? Knot.none
           : item.done
           ? Knot.done
@@ -64,7 +80,7 @@ class StrandRow extends StatelessWidget {
           : item.timed
           ? Knot.time
           : Knot.ahead,
-      knotY: _pad + MediaQuery.textScalerOf(context).scale(18) * .675,
+      knotY: middle(context),
       seed: item.seed,
       turn: idea ? item.turn : null,
       before: seed(before),

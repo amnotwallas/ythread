@@ -62,7 +62,13 @@ class AgendaItem {
   /// Small first steps offered by "I'm stuck". Editable offline templates in
   /// the real app.
   final List<String> smaller;
-  bool done = false;
+
+  /// Counts up as things are finished.
+  int? finished;
+  static int _finished = 0;
+
+  bool get done => finished != null;
+  set done(bool done) => finished = done ? finished ?? _finished++ : null;
 
   /// Deleted, but still in its row so that it can be brought back.
   bool removed = false;
@@ -219,7 +225,6 @@ class SampleState extends ChangeNotifier {
     return items..sort((a, b) {
       final by = switch (section) {
         Section.ideas => b.turn - a.turn,
-        Section.today when a.done != b.done => a.done ? 1 : -1,
         Section.today => _byTime(a, b),
         Section.upcoming => a.at.compareTo(b.at),
         Section.someday => 0,
@@ -227,6 +232,12 @@ class SampleState extends ChangeNotifier {
       return by != 0 ? by : place[a]! - place[b]!;
     });
   }
+
+  /// What was finished today, the last one first.
+  List<AgendaItem> get behind => [
+    for (final item in all(Section.today))
+      if (item.done) item,
+  ]..sort((a, b) => b.finished! - a.finished!);
 
   /// Decided on and not done, what comes first at the front.
   List<AgendaItem> get waiting => [
