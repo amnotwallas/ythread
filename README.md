@@ -12,6 +12,7 @@
   <img src="https://img.shields.io/badge/English_+_Espa%C3%B1ol-34363F?style=flat-square" alt="English and Spanish" />
   <img src="https://img.shields.io/badge/Internet-not_used-34363F?style=flat-square" alt="Does not use the internet" />
   <img src="https://img.shields.io/badge/Status-prototype-D98A2B?style=flat-square" alt="Status: prototype" />
+  <img src="https://img.shields.io/badge/License-MIT-D98A2B?style=flat-square" alt="MIT license" />
 </p>
 
 <picture>
@@ -99,4 +100,6 @@ The welcome shows once. Reinstall the app or open `/first-launch` to see it agai
 
 One main action per screen, no more text than someone needs, and nothing that moves under your finger. [The design notes](docs/design.md) explain each decision, and [AGENTS.md](AGENTS.md) has the rules for working on it.
 
-Text is set in Atkinson Hyperlegible Next, made by the Braille Institute to be easy to read, and bundled under the [SIL Open Font License 1.1](assets/fonts/atkinson_hyperlegible_next/OFL.txt).
+## License
+
+yThread is released under the [MIT license](LICENSE). Its text is set in Atkinson Hyperlegible Next, made by the Braille Institute to be easy to read, which comes under the [SIL Open Font License 1.1](assets/fonts/atkinson_hyperlegible_next/OFL.txt).
