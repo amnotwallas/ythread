@@ -61,6 +61,16 @@ flutter test
 
 Look at visual changes on an Android emulator and an iOS simulator, in both themes. Say clearly what was not checked on a physical device.
 
+## Skills
+
+Steps for work that is easy to leave half done are in `.agents/skills/`. Before that work, read its `SKILL.md`.
+
+| When | Skill |
+| --- | --- |
+| Adding a screen, sheet, control or pattern | [new-screen](.agents/skills/new-screen/SKILL.md) |
+| Changing anything on screen | [review-screen](.agents/skills/review-screen/SKILL.md) |
+| Touching `android/`, `ios/`, saving or reminders | [check-device](.agents/skills/check-device/SKILL.md) |
+
 ## Commits and publishing
 
 - Small commits, each with one purpose and a short subject in the imperative.
