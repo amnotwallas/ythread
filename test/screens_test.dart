@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' show max;
 
 import 'package:flutter/cupertino.dart' show CupertinoDatePicker;
@@ -18,6 +19,7 @@ import 'package:ythread/directions/strand/strand_today.dart';
 import 'package:ythread/directions/strand/strand_walk.dart';
 import 'package:ythread/directions/strand/strand_when.dart';
 import 'package:ythread/prototype/dates.dart';
+import 'package:ythread/prototype/reminders.dart';
 import 'package:ythread/prototype/review_home.dart';
 import 'package:ythread/prototype/sample_state.dart';
 import 'package:ythread/prototype/saved.dart';
@@ -65,6 +67,21 @@ SampleState _state(WidgetTester t) =>
 AgendaItem _item(WidgetTester t, String title) =>
     _state(t).agenda.singleWhere((item) => item.title == title);
 
+/// Stands in for the phone. [allowed] is what it answers about notifying.
+List<MethodCall> _phone({bool Function()? allowed}) {
+  final calls = <MethodCall>[];
+  final messenger = TestWidgetsFlutterBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(remindersChannel, (call) async {
+    calls.add(call);
+    return switch (call.method) {
+      'allowed' || 'ask' => allowed?.call() ?? true,
+      _ => null,
+    };
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(remindersChannel, null));
+  return calls;
+}
+
 double _contrast(Color a, Color b) {
   final x = a.computeLuminance(), y = b.computeLuminance();
   return ((x > y ? x : y) + .05) / ((x > y ? y : x) + .05);
@@ -72,6 +89,7 @@ double _contrast(Color a, Color b) {
 
 void main() {
   setUpAll(_loadFonts);
+  setUp(_phone);
 
   for (final route in [
     for (final (r, _) in ReviewHome.screens) r,
@@ -1442,6 +1460,85 @@ void main() {
       await t.pumpAndSettle();
       expect(calls, ['setAside']);
       expect(_state(t).agenda, isEmpty);
+    });
+  });
+
+  group('a reminder', () {
+    AgendaItem task({int minute = 30}) => AgendaItem(
+      'Call the bank',
+      day: tomorrow,
+      time: TimeOfDay(hour: 9, minute: minute),
+      remind: true,
+      steps: [SampleStep('Find the number')],
+    );
+
+    Map<String, Object?> plan(SampleState s, [String language = 'en']) =>
+        jsonDecode(reminderPlan(s, language)) as Map<String, Object?>;
+
+    test('says what it is only if asked to', () {
+      final s = SampleState(sample: false)..capture(task());
+      Map<String, Object?> first(String language) =>
+          (plan(s, language)['coming'] as List).single as Map<String, Object?>;
+      expect(first('en')['title'], 'A task is waiting');
+      expect(first('es')['title'], 'Te espera una tarea');
+      expect(first('en'), isNot(contains('body')));
+      s.update(() => s.stepOnLockScreen = true);
+      expect(first('en')['title'], 'Call the bank');
+      expect(first('en')['body'], 'Find the number');
+    });
+
+    test('goes with its task', () {
+      final item = task();
+      final s = SampleState(sample: false)..capture(item);
+      expect(s.coming, [item]);
+      s.setDone(item, true);
+      expect(plan(s)['coming'], isEmpty);
+    });
+
+    test('is not set for an hour that is gone', () {
+      final item = AgendaItem(
+        'Late',
+        day: DateUtils.addDaysToDate(today, -1),
+        time: const TimeOfDay(hour: 9, minute: 0),
+        remind: true,
+      );
+      final s = SampleState(sample: false)..capture(item);
+      expect(item.remind, isFalse);
+      expect(s.came, isEmpty);
+    });
+
+    testWidgets('is sent to the phone', (t) async {
+      final calls = _phone();
+      await _open(t, '/today', sample: false);
+      calls.clear();
+      _state(t).capture(task());
+      await t.pump();
+      expect(calls.single.method, 'schedule');
+      expect(calls.single.arguments, contains('A task is waiting'));
+    });
+
+    testWidgets('asks the phone first, and says when it cannot', (t) async {
+      var allowed = false;
+      final calls = _phone(allowed: () => allowed);
+      await _open(t, '/agenda');
+      await t.tap(find.text('Buy printer paper'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Add a date'));
+      await t.pumpAndSettle();
+      final row = t.getRect(find.text('Remind me'));
+      await t.tap(find.text('Remind me'));
+      await t.pumpAndSettle();
+      expect(calls.map((c) => c.method), contains('ask'));
+      // The same row, so nothing moves.
+      expect(t.getRect(find.text('Allow notifications')).top, row.top);
+      await t.tap(find.text('Allow notifications'));
+      expect(calls.last.method, 'openSettings');
+
+      // Back from there with it allowed.
+      allowed = true;
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(t.widget<StrandSwitch>(find.byType(StrandSwitch)).value, isTrue);
     });
   });
 

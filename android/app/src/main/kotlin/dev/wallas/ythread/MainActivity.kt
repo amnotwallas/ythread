@@ -1,16 +1,66 @@
 package dev.wallas.ythread
 
+import android.Manifest
+import android.app.NotificationManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.util.AtomicFile
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import org.json.JSONException
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 
 class MainActivity : FlutterActivity() {
+    /** Waits for the answer to the system's question about notifying. */
+    private var asking: MethodChannel.Result? = null
+
+    private val allowed: Boolean
+        get() = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        asking?.success(allowed)
+        asking = null
+    }
+
+    private fun ask(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            asking?.success(false)
+            asking = result
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        } else {
+            result.success(allowed)
+        }
+    }
+
+    private fun openSettings() {
+        startActivity(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            } else {
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", packageName, null),
+                )
+            },
+        )
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // The first Flutter frame shows the same snail in the same place. Android
         // would fade its own out first, which reads as a blink.
@@ -34,6 +84,27 @@ class MainActivity : FlutterActivity() {
                             result.success(null)
                         } catch (e: IOException) {
                             result.error("write", e.message, null)
+                        }
+                    else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.wallas.ythread/reminders")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "allowed" -> result.success(allowed)
+                    "ask" -> ask(result)
+                    "openSettings" -> {
+                        openSettings()
+                        result.success(null)
+                    }
+                    "schedule" ->
+                        try {
+                            Reminders.replace(this, call.arguments as String)
+                            result.success(null)
+                        } catch (e: IOException) {
+                            result.error("schedule", e.message, null)
+                        } catch (e: JSONException) {
+                            result.error("schedule", e.message, null)
                         }
                     else -> result.notImplemented()
                 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../prototype/dates.dart';
 import '../../prototype/motion.dart';
+import '../../prototype/reminders.dart';
 import '../../prototype/sample_state.dart';
 import '../../prototype/strings.dart';
 import 'strand_flow.dart';
@@ -287,7 +288,10 @@ class StrandWhen extends StatefulWidget {
   State<StrandWhen> createState() => _StrandWhenState();
 }
 
-class _StrandWhenState extends State<StrandWhen> {
+class _StrandWhenState extends State<StrandWhen> with WidgetsBindingObserver {
+  /// The phone does not let the app notify, and was asked.
+  bool _blocked = false;
+
   late final _rest = widget.writing == null ? _Picker.days : _Picker.none;
 
   /// The hour takes the place of the month, so nothing opens on top.
@@ -300,11 +304,41 @@ class _StrandWhenState extends State<StrandWhen> {
   void initState() {
     super.initState();
     widget.writing?.addListener(_written);
+    WidgetsBinding.instance.addObserver(this);
+    if (widget.when.remind) _check();
+  }
+
+  /// Asked for the first time someone wants a reminder, however they did.
+  @override
+  void didUpdateWidget(StrandWhen old) {
+    super.didUpdateWidget(old);
+    if (!old.when.remind && widget.when.remind) _ask();
+  }
+
+  /// Back from the phone's settings.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _blocked) _check(turnOn: true);
+  }
+
+  Future<void> _check({bool turnOn = false}) async {
+    final allowed = await remindersAllowed();
+    if (!mounted) return;
+    setState(() => _blocked = !allowed);
+    if (allowed && turnOn) _setRemind(true);
+  }
+
+  Future<void> _ask() async {
+    final allowed = await askForReminders();
+    if (!mounted) return;
+    setState(() => _blocked = !allowed);
+    if (!allowed) _setRemind(false);
   }
 
   @override
   void dispose() {
     widget.writing?.removeListener(_written);
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -370,10 +404,19 @@ class _StrandWhenState extends State<StrandWhen> {
     _show(_Picker.hours);
   }
 
-  /// A reminder needs an hour to come at.
-  void _setRemind(bool on) => on || _when.time != null
-      ? _set(_when.time ?? firstHour(_when.day ?? today), remind: on)
-      : null;
+  /// A reminder needs an hour to come at, and one that is still to come.
+  void _setRemind(bool on) {
+    final day = _when.day ?? today;
+    final time = _when.time ?? firstHour(day);
+    if (!on) {
+      if (_when.time != null) _set(time, remind: false);
+    } else if (ahead(day, time)) {
+      _set(time, remind: true);
+    } else if (_picker != _Picker.hours) {
+      // That hour is gone: it shows, so another can be chosen.
+      _show(_Picker.hours);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -385,6 +428,8 @@ class _StrandWhenState extends State<StrandWhen> {
     // While the month is open, another day is what is being answered.
     final asking = writing && _picker == _Picker.days;
     final hours = _picker == _Picker.hours;
+    final reminding =
+        _when.remind && day != null && time != null && ahead(day, time);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -493,16 +538,26 @@ class _StrandWhenState extends State<StrandWhen> {
           ),
           MergeSemantics(
             child: InkWell(
-              onTap: () => _setRemind(!_when.remind),
+              onTap: _blocked
+                  ? openReminderSettings
+                  : () => _setRemind(!reminding),
               child: Container(
                 constraints: const BoxConstraints(minHeight: 52),
                 padding: const EdgeInsets.fromLTRB(28, 2, 24, 2),
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(context.tr('Remind me'), style: label),
+                      child: Text(
+                        context.tr(
+                          _blocked ? 'Allow notifications' : 'Remind me',
+                        ),
+                        style: label,
+                      ),
                     ),
-                    StrandSwitch(value: _when.remind, onChanged: _setRemind),
+                    if (_blocked)
+                      const StrandOpens(line: 17.5 * 1.3)
+                    else
+                      StrandSwitch(value: reminding, onChanged: _setRemind),
                   ],
                 ),
               ),

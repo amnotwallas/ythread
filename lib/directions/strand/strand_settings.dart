@@ -103,10 +103,8 @@ class StrandSettings extends StatelessWidget {
             ],
           ),
         ),
-        ValueSetting(:final value) => InkWell(
-          onTap: r is LanguageSetting
-              ? () => showStrandLanguage(context)
-              : () {},
+        LanguageSetting(:final value) => InkWell(
+          onTap: () => showStrandLanguage(context),
           child: Padding(
             padding: opens,
             child: Row(

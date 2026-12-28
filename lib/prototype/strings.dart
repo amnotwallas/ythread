@@ -12,17 +12,20 @@ extension Strings on BuildContext {
   /// The English text is the key. This is enough for the prototype; the app
   /// itself will use generated localizations.
   String tr(String en, [List<Object> args = const []]) {
-    var s = en;
-    if (Localizations.localeOf(this).languageCode == 'es') {
-      final found = _es[en];
-      if (found == null && kDebugMode) missingStrings.add(en);
-      s = found ?? en;
-    }
+    var s = translate(en, Localizations.localeOf(this).languageCode);
     for (final (i, a) in args.indexed) {
       s = s.replaceAll('{$i}', '$a');
     }
     return s;
   }
+}
+
+/// For what is said with no screen to ask, such as a notification.
+String translate(String en, String language) {
+  if (language != 'es') return en;
+  final found = _es[en];
+  if (found == null && kDebugMode) missingStrings.add(en);
+  return found ?? en;
 }
 
 const _es = {
@@ -118,6 +121,8 @@ const _es = {
   'Time': 'Hora',
   'No time': 'Sin hora',
   'Remind me': 'Avisarme',
+  'Allow notifications': 'Permitir notificaciones',
+  'A task is waiting': 'Te espera una tarea',
   'Done': 'Listo',
 
   // Reminders
@@ -131,11 +136,6 @@ const _es = {
   'System': 'Sistema',
   'Light': 'Claro',
   'Dark': 'Oscuro',
-  'Remind me to pick things up': 'Recordarme retomar lo pendiente',
-  'How often': 'Frecuencia',
-  'Twice a day at most': 'Máximo dos veces al día',
-  'Quiet hours': 'Horas de silencio',
-  '22:00 to 08:00': 'De 22:00 a 08:00',
   'Privacy': 'Privacidad',
   'Show step in notifications': 'Mostrar el paso en las notificaciones',
   'When off, reminders only say that a task is waiting.':

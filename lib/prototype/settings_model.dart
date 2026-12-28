@@ -10,14 +10,10 @@ sealed class SettingRow {
   final String? detail;
 }
 
-class ValueSetting extends SettingRow {
-  const ValueSetting(super.title, this.value, [super.detail]);
-  final String value;
-}
-
 /// Opens the language choice.
-class LanguageSetting extends ValueSetting {
-  const LanguageSetting(super.title, super.value);
+class LanguageSetting extends SettingRow {
+  const LanguageSetting(super.title, this.value);
+  final String value;
 }
 
 class SwitchSetting extends SettingRow {
@@ -46,18 +42,6 @@ List<(String, List<SettingRow>)> settingsFor(SampleState s) => [
         'Language',
         languages[s.locale?.languageCode] ?? 'Same as device',
       ),
-    ],
-  ),
-  (
-    'Reminders',
-    [
-      SwitchSetting(
-        'Remind me to pick things up',
-        s.reminders,
-        (v) => s.update(() => s.reminders = v),
-      ),
-      const ValueSetting('How often', 'Twice a day at most'),
-      const ValueSetting('Quiet hours', '22:00 to 08:00'),
     ],
   ),
   (

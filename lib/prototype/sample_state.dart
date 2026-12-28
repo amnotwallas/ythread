@@ -29,8 +29,18 @@ DateTime get tomorrow => DateUtils.addDaysToDate(today, 1);
 
 /// Offered when something has no hour yet: nine, or the next one if it is for
 /// today.
-TimeOfDay firstHour(DateTime day) =>
-    TimeOfDay(hour: day == today ? math.min(_now.hour + 1, 23) : 9, minute: 0);
+TimeOfDay firstHour(DateTime day) => day != today
+    ? const TimeOfDay(hour: 9, minute: 0)
+    : _now.hour < 23
+    ? TimeOfDay(hour: _now.hour + 1, minute: 0)
+    : const TimeOfDay(hour: 23, minute: 59);
+
+// Not by adding hours to midnight, which is off when the clocks change.
+DateTime _at(DateTime day, TimeOfDay? time) =>
+    DateTime(day.year, day.month, day.day, time?.hour ?? 0, time?.minute ?? 0);
+
+/// Still to come, so that there is something to be reminded of.
+bool ahead(DateTime day, TimeOfDay time) => _at(day, time).isAfter(_now);
 
 /// Anything there is to do. An idea is the same thing with less filled in, and
 /// steps are only for what feels too big.
@@ -76,6 +86,7 @@ class AgendaItem {
         ],
         smaller: (json['smaller'] as List).cast<String>(),
       )
+      ..seen = json['seen'] as bool? ?? false
       ..finished = json['done'] as int?
       ..finishedOn = _read(json['doneOn']);
   }
@@ -87,6 +98,7 @@ class AgendaItem {
     if (day case final day?) 'day': _written(day),
     if (time case final time?) 'time': time.hour * 60 + time.minute,
     'remind': remind,
+    'seen': seen,
     'someday': someday,
     'note': note,
     'turn': turn,
@@ -110,6 +122,10 @@ class AgendaItem {
   DateTime? day;
   TimeOfDay? time;
   bool remind, someday;
+
+  /// Its reminder came and was looked at.
+  bool seen = false;
+
   String note;
   final List<SampleStep> steps;
 
@@ -144,23 +160,20 @@ class AgendaItem {
   /// Has an hour, and it is today. What was left from before has no hurry.
   bool get timed => time != null && day == today;
 
-  // Not by adding hours to midnight, which is off when the clocks change.
-  DateTime get at => DateTime(
-    day!.year,
-    day!.month,
-    day!.day,
-    time?.hour ?? 0,
-    time?.minute ?? 0,
-  );
+  DateTime get at => _at(day!, time);
+
+  /// Has a reminder that can still matter.
+  bool get reminding =>
+      remind && !done && !removed && day != null && time != null;
 
   int get stepsDone => steps.where((s) => s.done).length;
 }
 
 /// A reminder that already came.
 class Reminder {
-  Reminder(this.item, this.time, {this.seen = false});
+  Reminder(this.item, this.at, {this.seen = false});
   final AgendaItem item;
-  final TimeOfDay time;
+  final DateTime at;
   bool seen;
 }
 
@@ -239,8 +252,12 @@ class SampleState extends ChangeNotifier {
 
   late final _came = [
     if (sample) ...[
-      Reminder(agenda[0], const TimeOfDay(hour: 10, minute: 30)),
-      Reminder(agenda[2], const TimeOfDay(hour: 9, minute: 0), seen: true),
+      Reminder(agenda[0], _at(today, const TimeOfDay(hour: 10, minute: 30))),
+      Reminder(
+        agenda[2],
+        _at(today, const TimeOfDay(hour: 9, minute: 0)),
+        seen: true,
+      ),
     ],
   ];
 
@@ -258,7 +275,6 @@ class SampleState extends ChangeNotifier {
   bool running = false;
   bool stepOnLockScreen = false;
   bool stepOnWidget = true;
-  bool reminders = true;
   int _turn = 3;
   String? smallerStep;
 
@@ -357,21 +373,28 @@ class SampleState extends ChangeNotifier {
     final easy => easy,
   };
 
-  /// They go by themselves once the task is done, so old ones never pile up.
+  /// The latest first. They go by themselves once the task is done, so old
+  /// ones never pile up.
   List<Reminder> get came => [
     for (final r in _came)
       if (agenda.contains(r.item) && !r.item.done && !r.item.removed) r,
-  ];
+    for (final item in _arrived) Reminder(item, item.at, seen: item.seen),
+  ]..sort((a, b) => b.at.compareTo(a.at));
+
+  Iterable<AgendaItem> get _arrived =>
+      agenda.where((item) => item.reminding && !item.at.isAfter(_now));
 
   List<AgendaItem> get coming => [
     for (final item in agenda)
-      if (item.remind &&
-          !item.done &&
-          !item.removed &&
-          item.day != null &&
-          item.at.isAfter(_now))
-        item,
+      if (item.reminding && item.at.isAfter(_now)) item,
   ]..sort((a, b) => a.at.compareTo(b.at));
+
+  /// When the screen changes by itself: a reminder comes or the day ends.
+  DateTime get nextChange {
+    final midnight = DateUtils.addDaysToDate(today, 1);
+    final next = coming.firstOrNull?.at;
+    return next != null && next.isBefore(midnight) ? next : midnight;
+  }
 
   bool get unseen => came.any((r) => !r.seen);
 
@@ -383,11 +406,15 @@ class SampleState extends ChangeNotifier {
   /// Someone goes from one place to another: what was left there can go.
   void leave({required bool reminders}) {
     agenda.removeWhere((item) => item.removed);
-    if (reminders) {
+    if (!reminders || !unseen) return;
+    update(() {
       for (final r in _came) {
         r.seen = true;
       }
-    }
+      for (final item in _arrived) {
+        item.seen = true;
+      }
+    });
   }
 
   void start() => update(() => running = true);
@@ -481,11 +508,16 @@ class SampleState extends ChangeNotifier {
     bool remind = false,
     bool someday = false,
   }) => update(() {
+    final moved = day != item.day || time != item.time || remind != item.remind;
     item
       ..day = day
       ..time = time
-      ..remind = remind
       ..someday = someday;
+    if (moved) {
+      item
+        ..remind = remind && day != null && time != null && ahead(day, time)
+        ..seen = false;
+    }
     _changed(item);
   });
 
@@ -518,8 +550,14 @@ class SampleState extends ChangeNotifier {
   }
 
   /// Without a day it is an idea.
-  void capture(AgendaItem item) =>
-      update(() => agenda.add(item..turn = _turn++));
+  void capture(AgendaItem item) => update(() {
+    final AgendaItem(:day, :time) = item;
+    item
+      ..turn = _turn++
+      // The hour may have gone by while the rest was being written.
+      ..remind = item.remind && day != null && time != null && ahead(day, time);
+    agenda.add(item);
+  });
 
   /// The clock moved on while nothing else changed.
   void refresh() => update(() {

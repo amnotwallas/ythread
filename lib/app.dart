@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'directions/strand/strand.dart';
+import 'prototype/reminders.dart';
 import 'prototype/review_home.dart';
 import 'prototype/sample_state.dart';
 import 'prototype/saved.dart';
@@ -40,8 +41,12 @@ class _PrototypeAppState extends State<PrototypeApp>
   /// The sample data is never kept, and nothing is written over what could not
   /// be read.
   late bool _keeps = !widget.sample && widget.saved.writable;
-  late String? _kept = widget.saved.text;
+  late String _kept;
+  String? _planned;
   bool _keeping = false;
+
+  /// Waits for what changes on screen with the time alone.
+  Timer? _clock;
   late (ThemeMode, Locale?) _shown;
 
   // Made once: a theme takes longer to make than a screen to draw.
@@ -62,12 +67,20 @@ class _PrototypeAppState extends State<PrototypeApp>
     if (!state.restored && _keeps) {
       unawaited(setSavedAside().then((done) => _keeps = done));
     }
+    _kept = state.encode();
+    _keep();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
-    if (lifecycle == AppLifecycleState.resumed) state.refresh();
+    if (lifecycle != AppLifecycleState.resumed) return;
+    // The phone's settings or its clock may have changed meanwhile.
+    _planned = null;
+    state.refresh();
   }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) => _keep();
 
   /// Once for everything that changed together.
   void _keep() {
@@ -75,10 +88,28 @@ class _PrototypeAppState extends State<PrototypeApp>
     _keeping = true;
     scheduleMicrotask(() {
       _keeping = false;
+      if (!mounted) return;
       final now = state.encode();
-      if (now == _kept) return;
-      _kept = now;
-      unawaited(writeSaved(now));
+      if (now != _kept) {
+        _kept = now;
+        unawaited(writeSaved(now));
+      }
+      final plan = reminderPlan(
+        state,
+        (state.locale ?? WidgetsBinding.instance.platformDispatcher.locale)
+            .languageCode,
+      );
+      if (plan != _planned) {
+        _planned = plan;
+        unawaited(scheduleReminders(plan));
+      }
+      _clock?.cancel();
+      // A moment late, so it has certainly come.
+      _clock = Timer(
+        state.nextChange.difference(DateTime.now()) +
+            const Duration(seconds: 1),
+        state.refresh,
+      );
     });
   }
 
@@ -92,6 +123,7 @@ class _PrototypeAppState extends State<PrototypeApp>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _clock?.cancel();
     state.dispose();
     super.dispose();
   }
