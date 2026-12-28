@@ -15,7 +15,7 @@ class StrandPrivacy extends StatelessWidget {
       'No accounts, no ads, no statistics.',
     ),
     ('It is left out of your phone’s backups', 'A new phone starts empty.'),
-    ('Deleting the app deletes everything', 'No other copy is kept.'),
+    ('Deleting the app deletes everything', null),
   ];
 
   @override
@@ -59,11 +59,13 @@ class StrandPrivacy extends StatelessWidget {
                       context.tr(fact),
                       style: strandType(17.5, weight: 600, height: 1.3),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      context.tr(more),
-                      style: strandType(16, color: c.quiet),
-                    ),
+                    if (more != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        context.tr(more),
+                        style: strandType(16, color: c.quiet),
+                      ),
+                    ],
                   ],
                 ),
               ),

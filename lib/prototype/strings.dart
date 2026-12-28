@@ -167,7 +167,6 @@ const _es = {
       'No entra en las copias de seguridad del teléfono',
   'A new phone starts empty.': 'En un teléfono nuevo empiezas de cero.',
   'Deleting the app deletes everything': 'Si borras la app, se borra todo',
-  'No other copy is kept.': 'No se guarda ninguna otra copia.',
 
   // Tutorial
   'Get to know yThread': 'Conoce yThread',
