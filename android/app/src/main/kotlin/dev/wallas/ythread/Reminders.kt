@@ -16,6 +16,7 @@ import java.io.File
 import java.util.GregorianCalendar
 
 private const val DUE = "dev.wallas.ythread.DUE."
+const val OPEN = "dev.wallas.ythread.OPEN."
 private const val CHANNEL = "reminders"
 
 /**
@@ -66,7 +67,7 @@ object Reminders {
     }
 
     /** Gives Android every alarm. One whose time passed goes off at once. */
-    private fun set(context: Context) {
+    fun set(context: Context) {
         val alarms = context.getSystemService(AlarmManager::class.java)
         for (reminder in read(context).getJSONArray("coming").objects()) {
             val at = GregorianCalendar(
@@ -115,6 +116,7 @@ object Reminders {
             context,
             0,
             Intent(context, MainActivity::class.java)
+                .setAction(OPEN + id)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE,
         )
@@ -132,6 +134,11 @@ object Reminders {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
-        if (action.startsWith(DUE)) Reminders.come(context, action.removePrefix(DUE))
+        if (action.startsWith(DUE)) {
+            Reminders.come(context, action.removePrefix(DUE))
+        } else {
+            // Restarted, updated, or the clock changed.
+            Reminders.set(context)
+        }
     }
 }

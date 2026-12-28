@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'directions/strand/strand.dart';
+import 'directions/strand/strand_task.dart';
 import 'prototype/reminders.dart';
 import 'prototype/review_home.dart';
 import 'prototype/sample_state.dart';
@@ -47,6 +48,8 @@ class _PrototypeAppState extends State<PrototypeApp>
 
   /// Waits for what changes on screen with the time alone.
   Timer? _clock;
+
+  final _navigator = GlobalKey<NavigatorState>();
   late (ThemeMode, Locale?) _shown;
 
   // Made once: a theme takes longer to make than a screen to draw.
@@ -69,6 +72,33 @@ class _PrototypeAppState extends State<PrototypeApp>
     }
     _kept = state.encode();
     _keep();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(onReminderOpened(_open)),
+    );
+  }
+
+  /// Shows the task of a reminder someone tapped, over whatever they were doing.
+  void _open(String id) {
+    final item = state.agenda
+        .where((item) => item.id == id && !item.removed)
+        .firstOrNull;
+    final navigator = _navigator.currentState;
+    if (item == null || navigator == null) return;
+    void today() => unawaited(
+      navigator.pushAndRemoveUntil(
+        _route(const RouteSettings(name: '/today')),
+        (_) => false,
+      ),
+    );
+    // Still opening, which would replace the task with Today once it is done.
+    String? top;
+    navigator.popUntil((route) {
+      top = route.settings.name;
+      return true;
+    });
+    if (top == '/') today();
+    state.update(() => item.seen = true);
+    unawaited(openStrandTask(navigator.context, item, openToday: today));
   }
 
   @override
@@ -151,6 +181,7 @@ class _PrototypeAppState extends State<PrototypeApp>
   Widget build(BuildContext context) => SampleScope(
     state: state,
     child: MaterialApp(
+      navigatorKey: _navigator,
       title: 'yThread',
       debugShowCheckedModeBanner: false,
       locale: state.locale,

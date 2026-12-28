@@ -38,6 +38,23 @@ Future<void> scheduleReminders(String plan) async {
   }
 }
 
+/// Calls [open] when someone taps a reminder, also the one that started the app.
+Future<void> onReminderOpened(void Function(String id) open) async {
+  Future<void> take() async {
+    try {
+      final id = await remindersChannel.invokeMethod<String>('takeOpened');
+      if (id != null) open(id);
+    } on Exception {
+      // The app still opens, on Today.
+    }
+  }
+
+  remindersChannel.setMethodCallHandler((call) async {
+    if (call.method == 'opened') await take();
+  });
+  await take();
+}
+
 /// What the phone has to know, in the words of [language].
 String reminderPlan(SampleState s, String language) {
   String words(String en) => translate(en, language);

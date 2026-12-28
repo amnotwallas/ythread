@@ -21,6 +21,17 @@ import UserNotifications
     completionHandler([.banner, .list, .sound])
   }
 
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+      Reminders.open(response.notification.request.identifier)
+    }
+    completionHandler()
+  }
+
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     FlutterMethodChannel(
@@ -43,12 +54,14 @@ import UserNotifications
       }
     }
 
-    FlutterMethodChannel(
+    let reminders = FlutterMethodChannel(
       name: "dev.wallas.ythread/reminders",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
-    ).setMethodCallHandler { call, result in
+    )
+    reminders.setMethodCallHandler { call, result in
       Reminders.handle(call, result)
     }
+    Reminders.channel = reminders
     // What was written down.
     FlutterMethodChannel(
       name: "dev.wallas.ythread/saved",
@@ -109,9 +122,22 @@ enum Reminders {
     let arrived: [String]
   }
 
+  static var channel: FlutterMethodChannel?
+
+  /// The task of a reminder that was tapped, until Dart takes it.
+  private static var opened: String?
+
+  static func open(_ id: String) {
+    opened = id
+    channel?.invokeMethod("opened", arguments: nil)
+  }
+
   static func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
     let center = UNUserNotificationCenter.current()
     switch call.method {
+    case "takeOpened":
+      result(opened)
+      opened = nil
     case "allowed":
       center.getNotificationSettings { settings in
         let allowed = [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus)

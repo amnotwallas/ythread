@@ -67,14 +67,19 @@ SampleState _state(WidgetTester t) =>
 AgendaItem _item(WidgetTester t, String title) =>
     _state(t).agenda.singleWhere((item) => item.title == title);
 
-/// Stands in for the phone. [allowed] is what it answers about notifying.
-List<MethodCall> _phone({bool Function()? allowed}) {
+/// Stands in for the phone. [allowed] is what it answers about notifying, and
+/// [opened] the task of a tapped reminder.
+List<MethodCall> _phone({
+  bool Function()? allowed,
+  String? Function()? opened,
+}) {
   final calls = <MethodCall>[];
   final messenger = TestWidgetsFlutterBinding.instance.defaultBinaryMessenger;
   messenger.setMockMethodCallHandler(remindersChannel, (call) async {
     calls.add(call);
     return switch (call.method) {
       'allowed' || 'ask' => allowed?.call() ?? true,
+      'takeOpened' => opened?.call(),
       _ => null,
     };
   });
@@ -1515,6 +1520,46 @@ void main() {
       await t.pump();
       expect(calls.single.method, 'schedule');
       expect(calls.single.arguments, contains('A task is waiting'));
+    });
+
+    testWidgets('opens its task when tapped, from closed or not', (t) async {
+      final item = task();
+      final saved = (SampleState(sample: false)..capture(item)).encode();
+      for (final closed in [true, false]) {
+        String? tapped = closed ? item.id : null;
+        _phone(
+          opened: () {
+            final id = tapped;
+            tapped = null;
+            return id;
+          },
+        );
+        await t.pumpWidget(const SizedBox());
+        await t.pumpWidget(
+          PrototypeApp(
+            welcomed: true,
+            sample: false,
+            saved: (text: saved, writable: true),
+          ),
+        );
+        await t.pumpAndSettle();
+        if (!closed) {
+          expect(find.text('Call the bank'), findsNothing);
+          tapped = item.id;
+          await t.binding.defaultBinaryMessenger.handlePlatformMessage(
+            remindersChannel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('opened'),
+            ),
+            null,
+          );
+          await t.pumpAndSettle();
+        }
+        expect(find.text('Call the bank'), findsOneWidget);
+        await t.tap(find.byTooltip('Close'));
+        await t.pumpAndSettle();
+        expect(find.text('Nothing in progress'), findsOneWidget);
+      }
     });
 
     testWidgets('asks the phone first, and says when it cannot', (t) async {

@@ -21,6 +21,23 @@ class MainActivity : FlutterActivity() {
     /** Waits for the answer to the system's question about notifying. */
     private var asking: MethodChannel.Result? = null
 
+    /** The task of a reminder that was tapped, until Dart takes it. */
+    private var opened: String? = null
+    private var reminders: MethodChannel? = null
+
+    private fun note(intent: Intent) {
+        val action = intent.action ?: return
+        // Coming back from the recent apps repeats the old tap.
+        val again = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (action.startsWith(OPEN) && !again) opened = action.removePrefix(OPEN)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        note(intent)
+        reminders?.invokeMethod("opened", null)
+    }
+
     private val allowed: Boolean
         get() = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
 
@@ -68,6 +85,7 @@ class MainActivity : FlutterActivity() {
             splashScreen.setOnExitAnimationListener { it.remove() }
         }
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) note(intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -88,9 +106,14 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.wallas.ythread/reminders")
-            .setMethodCallHandler { call, result ->
+        reminders =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.wallas.ythread/reminders")
+        reminders?.setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "takeOpened" -> {
+                        result.success(opened)
+                        opened = null
+                    }
                     "allowed" -> result.success(allowed)
                     "ask" -> ask(result)
                     "openSettings" -> {
