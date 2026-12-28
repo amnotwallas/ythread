@@ -6,8 +6,9 @@ yThread helps people start a task, set distracting thoughts aside and return to 
 
 ## Scope
 
-- The app is a design prototype. Do not add storage, notifications, native widgets or other product logic until the maintainer approves that phase. The one exception is `lib/prototype/welcomed.dart`, which remembers that the welcome was seen.
+- The app is a design prototype. Saving on the phone and reminder notifications are approved. Do not add native widgets, export and import or other product logic until the maintainer approves that phase.
 - It targets Android and iOS from one Flutter codebase. A change is done when it works on both.
+- What is written stays on the device and out of its backups.
 - Never add accounts, analytics, telemetry, ads, a backend or a required internet connection.
 - No streaks, scores, points or mandatory timers.
 - Keep dependencies to a minimum. Ask before adding one.
@@ -38,7 +39,8 @@ Also:
 
 ## Code
 
-- `lib/directions/strand/` holds the screens, `lib/prototype/` the sample data and shared helpers, `test/screens_test.dart` the tests.
+- `lib/directions/strand/` holds the screens, `lib/prototype/` the data, saving, reminders and shared helpers, `test/screens_test.dart` the tests.
+- Saving and notifications are our own Kotlin and Swift behind method channels, not packages.
 - Colors, type and spacing come from `strand_style.dart`, icons from `strand_icons.dart`, motion from `motion.dart`. Do not hard-code new ones in a screen.
 - Pass every animation through `motion()` or `reduceMotion()`.
 - Comments say why, not what. Remove code and files that are no longer used.

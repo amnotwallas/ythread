@@ -163,11 +163,11 @@ const _es = {
   'yThread does not use the internet': 'yThread no usa internet',
   'No accounts, no ads, no statistics.':
       'No hay cuentas, anuncios ni estadísticas.',
-  'Copies are up to you': 'Las copias las haces tú',
-  'You choose where each one is saved.': 'Tú eliges dónde se guarda cada una.',
+  'It is left out of your phone’s backups':
+      'No entra en las copias de seguridad del teléfono',
+  'A new phone starts empty.': 'En un teléfono nuevo empiezas de cero.',
   'Deleting the app deletes everything': 'Si borras la app, se borra todo',
-  'Export a copy first to keep it.':
-      'Exporta una copia antes si quieres conservarlo.',
+  'No other copy is kept.': 'No se guarda ninguna otra copia.',
 
   // Tutorial
   'Get to know yThread': 'Conoce yThread',

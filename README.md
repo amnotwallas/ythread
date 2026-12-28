@@ -21,7 +21,7 @@
 </picture>
 
 > [!IMPORTANT]
-> yThread is a design prototype. You can try every screen, but nothing you write is saved yet: closing the app empties it. Reminders do not notify you yet either.
+> yThread is a design prototype. What you write is saved on your phone and reminders notify you, but there is no way to export it yet, and it is left out of the phone's backups.
 
 ## When it helps
 
@@ -51,11 +51,12 @@ yThread is a tool for getting things done, not a medical treatment.
 
 | Try it today | Still to come |
 | --- | --- |
-| Today, Agenda and Reminders | Saving your tasks on the phone |
-| Tasks with a note, steps, a day and an hour | Reminders that notify you |
-| Smaller steps and easy tasks when you are stuck | Home-screen widgets |
-| A short tutorial you do by using the app | Exporting and importing a copy |
-| Light and dark, enlarged text, reduced motion | Tasks that repeat |
+| Today, Agenda and Reminders | Home-screen widgets |
+| Tasks with a note, steps, a day and an hour | Exporting and importing a copy |
+| Reminders that notify you at that hour | Tasks that repeat |
+| Smaller steps and easy tasks when you are stuck | |
+| A short tutorial you do by using the app | |
+| Light and dark, enlarged text, reduced motion | |
 
 ## Try it
 

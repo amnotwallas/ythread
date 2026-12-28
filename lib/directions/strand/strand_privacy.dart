@@ -14,8 +14,8 @@ class StrandPrivacy extends StatelessWidget {
       'yThread does not use the internet',
       'No accounts, no ads, no statistics.',
     ),
-    ('Copies are up to you', 'You choose where each one is saved.'),
-    ('Deleting the app deletes everything', 'Export a copy first to keep it.'),
+    ('It is left out of your phone’s backups', 'A new phone starts empty.'),
+    ('Deleting the app deletes everything', 'No other copy is kept.'),
   ];
 
   @override

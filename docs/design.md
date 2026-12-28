@@ -96,6 +96,10 @@ One screen for everything about a task: its name, day, note and steps.
 
 The day, the hour and the reminder are in one sheet. The hour takes the place of the month instead of opening on top. An hour without a day means today, and a reminder without an hour comes at nine, or at the next hour if it is for today. Someday has neither.
 
+- An hour that has gone by cannot be reminded of. The switch stays off and the hours open, to choose another.
+- The phone asks about notifications the first time a reminder is wanted, with no screen of ours before it.
+- Refused, the same row becomes "Allow notifications" and opens the phone's settings. Back with them allowed, the reminder is on.
+
 ## Agenda
 
 What is not for today, in three parts: Ideas, Upcoming and Someday.
@@ -109,7 +113,9 @@ What is not for today, in three parts: Ideas, Upcoming and Someday.
 The reminders that arrived, and the ones coming up. Tapping one opens its task.
 
 - New ones are in bold until they are seen. A reminder goes away when its task is done or deleted, so there is nothing to clear.
-- The prototype sends no notifications, so the ones that arrived are only there with the sample data.
+- Each one is a notification at its hour. It only says that a task is waiting, unless Settings says to show the step: a locked phone can be read by anyone.
+- Tapping the notification opens the task.
+- There are no reminders that nobody asked for. Ones that bring someone back to what is pending are not decided.
 
 ## The bottom piece
 
@@ -143,7 +149,7 @@ The system launch screen already shows the shell, asleep, so there is no empty m
 
 It shows only when the app really starts. Coming back from the background returns to the same screen as it was.
 
-The welcome appears once. It counts as seen on reaching Today, by either way out; closing the app before that shows it again. That is the only thing the prototype keeps: an empty file on the device, left out of backups.
+The welcome appears once. It counts as seen on reaching Today, by either way out; closing the app before that shows it again.
 
 ## Welcome
 
@@ -162,11 +168,15 @@ The tutorial is a task: three steps that are done by using the app. There are no
 - It waits in Today when someone skips the first step. Like any other task, it does not start by itself and can be deleted.
 - Settings can start it at any time, from its beginning.
 
+## What is kept
+
+Tasks and settings are saved on each change, so there is nothing to save by hand. Opened again, the step is where it was, paused: nothing starts by itself. What was finished on an earlier day leaves the trail, and what was not finished waits in Today without its hour.
+
 ## Privacy
 
 Settings says it in the name of the row: what you write stays on your phone. The page behind it gives three facts and asks for nothing. There are no terms to accept, because there is no account and no service.
 
-- It may only say what is true. Before tasks are stored, they have to be left out of the backups that Android and iOS make on their own.
+- It may only say what is true. What is saved is left out of the backups that Android and iOS make on their own, so a new phone starts empty until there is a way to export a copy.
 
 ## Accessibility and platform behaviour
 
@@ -180,4 +190,5 @@ Settings says it in the name of the row: what you write stays on your phone. The
 ## Not decided yet
 
 - Tasks that repeat, and whether some matter more than others.
+- Exporting and importing a copy. Its rows in Settings do nothing yet.
 - A trademark search for the snail.

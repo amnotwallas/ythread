@@ -41,7 +41,7 @@ class StrandSettings extends StatelessWidget {
         case SettingAction.screens:
           screens.pushNamed('/review');
         case SettingAction.export || SettingAction.import:
-        // Nothing is stored yet.
+        // Not built yet.
       }
     }
 
