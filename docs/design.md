@@ -113,8 +113,10 @@ What is not for today, in three parts: Ideas, Upcoming and Someday.
 The reminders that arrived, and the ones coming up. Tapping one opens its task.
 
 - New ones are in bold until they are seen. A reminder goes away when its task is done or deleted, so there is nothing to clear.
-- Each one is a notification at its hour. It only says that a task is waiting, unless Settings says to show the step: a locked phone can be read by anyone.
-- Tapping the notification opens the task.
+- Each one is a notification at its hour. It names the task and its first step, or the one where someone left off. Without steps the name is enough.
+- A locked phone can be read by anyone, so Settings can keep the task out of it. Then it only says that a task is waiting, or that it is where it was left.
+- The snail comes along: awake before a task is started, asleep in its shell once it is under way.
+- Tapping the notification opens the task. Its only button, "In an hour", brings it again without opening the app. The hour of the task does not change.
 - There are no reminders that nobody asked for. Ones that bring someone back to what is pending are not decided.
 
 ## The bottom piece

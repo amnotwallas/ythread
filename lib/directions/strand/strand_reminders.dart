@@ -44,7 +44,10 @@ class StrandReminders extends StatelessWidget {
             for (final item in coming)
               _Row(
                 item,
-                when: context.dayAndHour(item.day!, item.time),
+                when: context.dayAndHour(
+                  DateUtils.dateOnly(item.remindAt),
+                  TimeOfDay.fromDateTime(item.remindAt),
+                ),
                 onTap: () => open(item),
               ),
           ],

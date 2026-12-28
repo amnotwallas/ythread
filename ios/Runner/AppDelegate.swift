@@ -26,10 +26,15 @@ import UserNotifications
     didReceive response: UNNotificationResponse,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
-    if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+    switch response.actionIdentifier {
+    case UNNotificationDefaultActionIdentifier:
       Reminders.open(response.notification.request.identifier)
+      completionHandler()
+    case Reminders.later:
+      Reminders.putOff(response.notification.request, then: completionHandler)
+    default:
+      completionHandler()
     }
-    completionHandler()
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
@@ -91,14 +96,14 @@ import UserNotifications
     }
   }
 
-  private static func file(_ name: String) throws -> URL {
+  static func file(_ name: String) throws -> URL {
     try FileManager.default.url(
       for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
     ).appendingPathComponent(name)
   }
 
   /// All of it or what was there before, and out of backups either way.
-  private static func keep(_ data: Data, at url: URL) throws {
+  static func keep(_ data: Data, at url: URL) throws {
     var url = url
     try data.write(to: url, options: .atomic)
     var values = URLResourceValues()
@@ -116,13 +121,17 @@ enum Reminders {
       let year, month, day, hour, minute: Int
       let title: String
       let body: String?
+      let awake: Bool
     }
 
+    let button: String
     let coming: [Reminder]
     let arrived: [String]
   }
 
   static var channel: FlutterMethodChannel?
+
+  static let later = "later"
 
   /// The task of a reminder that was tapped, until Dart takes it.
   private static var opened: String?
@@ -132,12 +141,63 @@ enum Reminders {
     channel?.invokeMethod("opened", arguments: nil)
   }
 
+  /// The same reminder once more in an hour. The app may be closed, so when it
+  /// comes is also kept until Dart takes it.
+  static func putOff(_ request: UNNotificationRequest, then done: @escaping () -> Void) {
+    let at = Calendar.current.date(byAdding: .hour, value: 1, to: Date())!
+    let parts = Calendar(identifier: .gregorian).dateComponents(
+      [.year, .month, .day, .hour, .minute], from: at)
+    let content = request.content.mutableCopy() as! UNMutableNotificationContent
+    content.attachments = snail(awake: content.userInfo["awake"] as? Bool ?? true)
+    let when = String(
+      format: "%04d-%02d-%02dT%02d:%02d",
+      parts.year!, parts.month!, parts.day!, parts.hour!, parts.minute!)
+    var waiting = putOffs()
+    waiting[request.identifier] = when
+    try? AppDelegate.keep(JSONEncoder().encode(waiting), at: AppDelegate.file("later.json"))
+    channel?.invokeMethod("later", arguments: nil)
+    UNUserNotificationCenter.current().add(
+      UNNotificationRequest(
+        identifier: request.identifier, content: content,
+        trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false))
+    ) { _ in DispatchQueue.main.async(execute: done) }
+  }
+
+  private static func putOffs() -> [String: String] {
+    guard let data = try? Data(contentsOf: AppDelegate.file("later.json")) else { return [:] }
+    return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+  }
+
+  private static let snailAwake = UIImage(named: "SnailAwake")?.pngData()
+  private static let snailAsleep = UIImage(named: "SnailAsleep")?.pngData()
+
+  /// The system takes the file away with it, so each reminder needs its own.
+  private static func snail(awake: Bool) -> [UNNotificationAttachment] {
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent(UUID().uuidString + ".png")
+    guard let png = awake ? snailAwake : snailAsleep,
+      (try? png.write(to: url)) != nil,
+      let image = try? UNNotificationAttachment(
+        identifier: "snail", url: url,
+        // It is wide so that it stays low once opened. Beside the text there is
+        // only room for the snail.
+        options: [
+          UNNotificationAttachmentOptionsThumbnailClippingRectKey:
+            CGRect(x: 0.2917, y: 0, width: 0.4166, height: 1).dictionaryRepresentation
+        ])
+    else { return [] }
+    return [image]
+  }
+
   static func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
     let center = UNUserNotificationCenter.current()
     switch call.method {
     case "takeOpened":
       result(opened)
       opened = nil
+    case "takeLater":
+      result(putOffs())
+      try? FileManager.default.removeItem(at: AppDelegate.file("later.json"))
     case "allowed":
       center.getNotificationSettings { settings in
         let allowed = [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus)
@@ -169,7 +229,14 @@ enum Reminders {
 
   private static func replace(with plan: Plan) {
     let center = UNUserNotificationCenter.current()
-    // The ones that just came may still be on their way, so they are left alone.
+    center.setNotificationCategories([
+      UNNotificationCategory(
+        identifier: "reminder",
+        actions: [UNNotificationAction(identifier: later, title: plan.button)],
+        intentIdentifiers: [])
+    ])
+    // The ones that just came may still be on their way, or were put off, so they
+    // are left alone.
     let kept = Set(plan.arrived + plan.coming.map(\.id))
     center.getPendingNotificationRequests { pending in
       center.removePendingNotificationRequests(
@@ -180,6 +247,9 @@ enum Reminders {
         content.title = reminder.title
         content.body = reminder.body ?? ""
         content.sound = .default
+        content.categoryIdentifier = "reminder"
+        content.userInfo = ["awake": reminder.awake]
+        content.attachments = snail(awake: reminder.awake)
         let when = DateComponents(
           year: reminder.year, month: reminder.month, day: reminder.day,
           hour: reminder.hour, minute: reminder.minute)

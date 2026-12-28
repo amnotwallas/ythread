@@ -38,8 +38,12 @@ Future<void> scheduleReminders(String plan) async {
   }
 }
 
-/// Calls [open] when someone taps a reminder, also the one that started the app.
-Future<void> onReminderOpened(void Function(String id) open) async {
+/// Calls [open] when someone taps a reminder, also the one that started the app,
+/// and [later] when one is put off from its notification.
+Future<void> onReminders({
+  required void Function(String id) open,
+  required Future<void> Function() later,
+}) async {
   Future<void> take() async {
     try {
       final id = await remindersChannel.invokeMethod<String>('takeOpened');
@@ -49,35 +53,71 @@ Future<void> onReminderOpened(void Function(String id) open) async {
     }
   }
 
-  remindersChannel.setMethodCallHandler((call) async {
-    if (call.method == 'opened') await take();
-  });
+  remindersChannel.setMethodCallHandler(
+    (call) async => switch (call.method) {
+      'opened' => await take(),
+      'later' => await later(),
+      _ => null,
+    },
+  );
   await take();
+}
+
+/// When each reminder that was put off comes again. The phone has already set
+/// it, because the app may have been closed.
+Future<Map<String, DateTime>> takePutOff() async {
+  try {
+    final later = await remindersChannel.invokeMapMethod<String, String>(
+      'takeLater',
+    );
+    return {
+      for (final MapEntry(:key, :value) in (later ?? const {}).entries)
+        key: DateTime.parse(value),
+    };
+  } on Exception {
+    return const {};
+  }
 }
 
 /// What the phone has to know, in the words of [language].
 String reminderPlan(SampleState s, String language) {
   String words(String en) => translate(en, language);
-  String? step(AgendaItem item) => item == s.current && s.busy
-      ? (item.steps.isEmpty && s.smallerStep == null ? null : s.nextStep)
-      : item.steps.where((step) => !step.done).firstOrNull?.text;
+
+  Map<String, Object?> say(AgendaItem item) {
+    final now = item == s.current && s.busy;
+    final begun = now || item.stepsDone > 0;
+    final step = now && (item.steps.isNotEmpty || s.smallerStep != null)
+        ? s.nextStep
+        : item.steps.where((step) => !step.done).firstOrNull?.text;
+    return {
+      // Asleep in its shell where someone stopped, as it is on Today.
+      'awake': !begun,
+      if (s.taskInNotifications) ...{
+        'title': words(item.title),
+        if (step != null)
+          'body': words(begun ? 'You left off at: {0}' : 'First step: {0}')
+              .replaceFirst('{0}', words(step)),
+      } else
+        // A locked phone can be read by anyone.
+        'title': words(
+          begun ? 'Your task is where you left it' : 'A task is waiting',
+        ),
+    };
+  }
+
   return jsonEncode({
     'channel': words('Reminders'),
+    'button': words('In an hour'),
     'coming': [
       for (final item in s.coming)
         {
           'id': item.id,
-          'year': item.at.year,
-          'month': item.at.month,
-          'day': item.at.day,
-          'hour': item.at.hour,
-          'minute': item.at.minute,
-          // What is written only shows on a locked phone if asked to.
-          if (s.stepOnLockScreen) ...{
-            'title': words(item.title),
-            if (step(item) case final text?) 'body': words(text),
-          } else
-            'title': words('A task is waiting'),
+          'year': item.remindAt.year,
+          'month': item.remindAt.month,
+          'day': item.remindAt.day,
+          'hour': item.remindAt.hour,
+          'minute': item.remindAt.minute,
+          ...say(item),
         },
     ],
     // Theirs stay where they are, on screen or about to be.

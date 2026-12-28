@@ -87,6 +87,7 @@ class AgendaItem {
         smaller: (json['smaller'] as List).cast<String>(),
       )
       ..seen = json['seen'] as bool? ?? false
+      ..later = _read(json['later'])
       ..finished = json['done'] as int?
       ..finishedOn = _read(json['doneOn']);
   }
@@ -99,6 +100,7 @@ class AgendaItem {
     if (time case final time?) 'time': time.hour * 60 + time.minute,
     'remind': remind,
     'seen': seen,
+    if (later case final later?) 'later': later.toIso8601String(),
     'someday': someday,
     'note': note,
     'turn': turn,
@@ -122,6 +124,10 @@ class AgendaItem {
   DateTime? day;
   TimeOfDay? time;
   bool remind, someday;
+
+  /// When its reminder comes again, if it was put off. The hour of the task
+  /// stays what it was.
+  DateTime? later;
 
   /// Its reminder came and was looked at.
   bool seen = false;
@@ -161,6 +167,9 @@ class AgendaItem {
   bool get timed => time != null && day == today;
 
   DateTime get at => _at(day!, time);
+
+  /// When its reminder comes, or came.
+  DateTime get remindAt => later ?? at;
 
   /// Has a reminder that can still matter.
   bool get reminding =>
@@ -273,7 +282,7 @@ class SampleState extends ChangeNotifier {
   /// Null follows the device.
   Locale? locale;
   bool running = false;
-  bool stepOnLockScreen = false;
+  bool taskInNotifications = true;
   bool stepOnWidget = true;
   int _turn = 3;
   String? smallerStep;
@@ -378,21 +387,21 @@ class SampleState extends ChangeNotifier {
   List<Reminder> get came => [
     for (final r in _came)
       if (agenda.contains(r.item) && !r.item.done && !r.item.removed) r,
-    for (final item in _arrived) Reminder(item, item.at, seen: item.seen),
+    for (final item in _arrived) Reminder(item, item.remindAt, seen: item.seen),
   ]..sort((a, b) => b.at.compareTo(a.at));
 
   Iterable<AgendaItem> get _arrived =>
-      agenda.where((item) => item.reminding && !item.at.isAfter(_now));
+      agenda.where((item) => item.reminding && !item.remindAt.isAfter(_now));
 
   List<AgendaItem> get coming => [
     for (final item in agenda)
-      if (item.reminding && item.at.isAfter(_now)) item,
-  ]..sort((a, b) => a.at.compareTo(b.at));
+      if (item.reminding && item.remindAt.isAfter(_now)) item,
+  ]..sort((a, b) => a.remindAt.compareTo(b.remindAt));
 
   /// When the screen changes by itself: a reminder comes or the day ends.
   DateTime get nextChange {
     final midnight = DateUtils.addDaysToDate(today, 1);
-    final next = coming.firstOrNull?.at;
+    final next = coming.firstOrNull?.remindAt;
     return next != null && next.isBefore(midnight) ? next : midnight;
   }
 
@@ -426,6 +435,7 @@ class SampleState extends ChangeNotifier {
         ..day = today
         ..time = null
         ..remind = false
+        ..later = null
         ..someday = false;
     }
     current = item;
@@ -516,9 +526,21 @@ class SampleState extends ChangeNotifier {
     if (moved) {
       item
         ..remind = remind && day != null && time != null && ahead(day, time)
+        ..later = null
         ..seen = false;
     }
     _changed(item);
+  });
+
+  /// Reminders that were put off from their notification, by task.
+  void putOff(Map<String, DateTime> later) => update(() {
+    for (final item in agenda) {
+      if (later[item.id] case final at? when item.reminding) {
+        item
+          ..later = at
+          ..seen = false;
+      }
+    }
   });
 
   /// Starts the step written at the end of the welcome.
@@ -583,7 +605,7 @@ class SampleState extends ChangeNotifier {
     if (_tutorial case final item?) 'tutorial': item.id,
     'theme': themeMode.name,
     'language': ?locale?.languageCode,
-    'stepInNotifications': stepOnLockScreen,
+    'taskInNotifications': taskInNotifications,
     'stepOnWidget': stepOnWidget,
     'tasks': [
       for (final item in agenda)
@@ -603,7 +625,7 @@ class SampleState extends ChangeNotifier {
       final turn = json['turn'] as int;
       final theme = ThemeMode.values.byName(json['theme'] as String);
       final language = json['language'] as String?;
-      final inNotifications = json['stepInNotifications'] as bool;
+      final inNotifications = json['taskInNotifications'] as bool? ?? true;
       final onWidget = json['stepOnWidget'] as bool;
       AgendaItem? find(Object? id) =>
           tasks.where((item) => item.id == id).firstOrNull;
@@ -611,7 +633,7 @@ class SampleState extends ChangeNotifier {
       _turn = turn;
       themeMode = theme;
       locale = language == null ? null : Locale(language);
-      stepOnLockScreen = inNotifications;
+      taskInNotifications = inNotifications;
       stepOnWidget = onWidget;
       _tutorial = find(json['tutorial']);
       current = find(json['current']) ?? current;

@@ -68,10 +68,11 @@ AgendaItem _item(WidgetTester t, String title) =>
     _state(t).agenda.singleWhere((item) => item.title == title);
 
 /// Stands in for the phone. [allowed] is what it answers about notifying, and
-/// [opened] the task of a tapped reminder.
+/// [opened] the task of a tapped reminder, and [later] the ones put off.
 List<MethodCall> _phone({
   bool Function()? allowed,
   String? Function()? opened,
+  Map<String, String> Function()? later,
 }) {
   final calls = <MethodCall>[];
   final messenger = TestWidgetsFlutterBinding.instance.defaultBinaryMessenger;
@@ -80,6 +81,7 @@ List<MethodCall> _phone({
     return switch (call.method) {
       'allowed' || 'ask' => allowed?.call() ?? true,
       'takeOpened' => opened?.call(),
+      'takeLater' => later?.call(),
       _ => null,
     };
   });
@@ -1469,6 +1471,9 @@ void main() {
   });
 
   group('a reminder', () {
+    // What someone wrote has no translation, and is not missing one.
+    tearDown(missingStrings.clear);
+
     AgendaItem task({int minute = 30}) => AgendaItem(
       'Call the bank',
       day: tomorrow,
@@ -1480,16 +1485,106 @@ void main() {
     Map<String, Object?> plan(SampleState s, [String language = 'en']) =>
         jsonDecode(reminderPlan(s, language)) as Map<String, Object?>;
 
-    test('says what it is only if asked to', () {
-      final s = SampleState(sample: false)..capture(task());
-      Map<String, Object?> first(String language) =>
-          (plan(s, language)['coming'] as List).single as Map<String, Object?>;
-      expect(first('en')['title'], 'A task is waiting');
-      expect(first('es')['title'], 'Te espera una tarea');
-      expect(first('en'), isNot(contains('body')));
-      s.update(() => s.stepOnLockScreen = true);
-      expect(first('en')['title'], 'Call the bank');
-      expect(first('en')['body'], 'Find the number');
+    Map<String, Object?> first(SampleState s, [String language = 'en']) =>
+        (plan(s, language)['coming'] as List).single as Map<String, Object?>;
+
+    test('says its task and where it was left', () {
+      final item = task()..steps.add(SampleStep('Ask about the card'));
+      final s = SampleState(sample: false)..capture(item);
+      (Object?, Object?, Object?) said([String language = 'en']) {
+        final {'title': title, 'awake': awake} = first(s, language);
+        return (title, first(s, language)['body'], awake);
+      }
+
+      expect(said(), ('Call the bank', 'First step: Find the number', true));
+      expect(said('es').$2, 'Primer paso: Find the number');
+      s.toggle(item, item.steps.first);
+      expect(said(), (
+        'Call the bank',
+        'You left off at: Ask about the card',
+        false,
+      ));
+      expect(said('es').$2, 'Te quedaste en: Ask about the card');
+      // Without steps its name is enough.
+      item.steps.clear();
+      expect(said(), ('Call the bank', null, true));
+    });
+
+    test('keeps its task to itself if asked to', () {
+      final item = task()..steps.add(SampleStep('Ask about the card'));
+      final s = SampleState(sample: false)
+        ..capture(item)
+        ..taskInNotifications = false;
+      expect(first(s)['title'], 'A task is waiting');
+      expect(first(s, 'es')['title'], 'Te espera una tarea');
+      s.toggle(item, item.steps.first);
+      expect(first(s)['title'], 'Your task is where you left it');
+      expect(first(s, 'es')['title'], 'Tu tarea sigue donde la dejaste');
+      expect(first(s), isNot(contains('body')));
+    });
+
+    test('is put off without changing the hour of its task', () {
+      final item = task(), hour = item.time;
+      final s = SampleState(sample: false)..capture(item);
+      final at = item.at.add(const Duration(hours: 1));
+      s.putOff({item.id: at, 'gone': at});
+      expect(item.time, hour);
+      expect(first(s)['hour'], 10);
+      final again = SampleState(sample: false, saved: s.encode());
+      expect(again.coming.single.remindAt, at);
+      // Another hour for the task is another reminder.
+      s.plan(
+        item,
+        day: item.day,
+        time: const TimeOfDay(hour: 12, minute: 0),
+        remind: true,
+      );
+      expect(first(s)['hour'], 12);
+    });
+
+    testWidgets('put off while closed is not undone', (t) async {
+      final item = task();
+      final saved = (SampleState(sample: false)..capture(item)).encode();
+      final at = item.at.add(const Duration(hours: 1));
+      var later = {item.id: at.toIso8601String()};
+      final calls = _phone(
+        later: () {
+          final taken = later;
+          later = {};
+          return taken;
+        },
+      );
+      Object? hour() =>
+          ((jsonDecode(
+                    calls.lastWhere((c) => c.method == 'schedule').arguments
+                        as String,
+                  ) as Map)['coming']
+                  as List)
+              .single['hour'];
+      await t.pumpWidget(
+        PrototypeApp(
+          initialRoute: '/reminders',
+          welcomed: true,
+          sample: false,
+          saved: (text: saved, writable: true),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(calls.first.method, 'takeLater');
+      expect(calls.where((c) => c.method == 'schedule'), hasLength(1));
+      expect(hour(), 10);
+      expect(find.textContaining('10:30'), findsOneWidget);
+
+      // And while it is open.
+      later = {item.id: at.add(const Duration(hours: 1)).toIso8601String()};
+      await t.binding.defaultBinaryMessenger.handlePlatformMessage(
+        remindersChannel.name,
+        const StandardMethodCodec().encodeMethodCall(const MethodCall('later')),
+        null,
+      );
+      await t.pumpAndSettle();
+      expect(hour(), 11);
+      expect(find.textContaining('11:30'), findsOneWidget);
     });
 
     test('goes with its task', () {
@@ -1519,7 +1614,7 @@ void main() {
       _state(t).capture(task());
       await t.pump();
       expect(calls.single.method, 'schedule');
-      expect(calls.single.arguments, contains('A task is waiting'));
+      expect(calls.single.arguments, contains('Call the bank'));
     });
 
     testWidgets('opens its task when tapped, from closed or not', (t) async {

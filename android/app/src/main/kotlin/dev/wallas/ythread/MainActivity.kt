@@ -88,6 +88,12 @@ class MainActivity : FlutterActivity() {
         if (savedInstanceState == null) note(intent)
     }
 
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        super.cleanUpFlutterEngine(flutterEngine)
+        Reminders.onLater = null
+        reminders = null
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // An empty file says the welcome was seen. This folder is never backed up.
@@ -114,6 +120,14 @@ class MainActivity : FlutterActivity() {
                         result.success(opened)
                         opened = null
                     }
+                    "takeLater" ->
+                        try {
+                            result.success(Reminders.takeLater(this))
+                        } catch (e: IOException) {
+                            result.error("takeLater", e.message, null)
+                        } catch (e: JSONException) {
+                            result.error("takeLater", e.message, null)
+                        }
                     "allowed" -> result.success(allowed)
                     "ask" -> ask(result)
                     "openSettings" -> {
@@ -132,6 +146,7 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        Reminders.onLater = { reminders?.invokeMethod("later", null) }
         // What was written down. Also out of backups.
         val tasks = File(noBackupFilesDir, "tasks.json")
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.wallas.ythread/saved")

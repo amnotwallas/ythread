@@ -71,10 +71,20 @@ class _PrototypeAppState extends State<PrototypeApp>
       unawaited(setSavedAside().then((done) => _keeps = done));
     }
     _kept = state.encode();
-    _keep();
+    unawaited(_catchUp());
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => unawaited(onReminderOpened(_open)),
+      (_) => unawaited(onReminders(open: _open, later: _catchUp)),
     );
+  }
+
+  /// Learns what was put off without the app before planning again, or the plan
+  /// would undo it.
+  Future<void> _catchUp() async {
+    final later = _keeps ? await takePutOff() : const <String, DateTime>{};
+    if (!mounted) return;
+    _planned = null;
+    if (later.isNotEmpty) state.putOff(later);
+    state.refresh();
   }
 
   /// Shows the task of a reminder someone tapped, over whatever they were doing.
@@ -105,8 +115,7 @@ class _PrototypeAppState extends State<PrototypeApp>
   void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
     if (lifecycle != AppLifecycleState.resumed) return;
     // The phone's settings or its clock may have changed meanwhile.
-    _planned = null;
-    state.refresh();
+    unawaited(_catchUp());
   }
 
   @override

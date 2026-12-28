@@ -123,6 +123,10 @@ const _es = {
   'Remind me': 'Avisarme',
   'Allow notifications': 'Permitir notificaciones',
   'A task is waiting': 'Te espera una tarea',
+  'Your task is where you left it': 'Tu tarea sigue donde la dejaste',
+  'First step: {0}': 'Primer paso: {0}',
+  'You left off at: {0}': 'Te quedaste en: {0}',
+  'In an hour': 'En una hora',
   'Done': 'Listo',
 
   // Reminders
@@ -137,7 +141,7 @@ const _es = {
   'Light': 'Claro',
   'Dark': 'Oscuro',
   'Privacy': 'Privacidad',
-  'Show step in notifications': 'Mostrar el paso en las notificaciones',
+  'Show the task in notifications': 'Mostrar la tarea en las notificaciones',
   'When off, reminders only say that a task is waiting.':
       'Si lo apagas, solo dirán que hay una tarea esperando.',
   'Show step on the widget': 'Mostrar el paso en el widget',

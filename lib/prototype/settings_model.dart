@@ -52,9 +52,9 @@ List<(String, List<SettingRow>)> settingsFor(SampleState s) => [
         'What you write stays on your phone',
       ),
       SwitchSetting(
-        'Show step in notifications',
-        s.stepOnLockScreen,
-        (v) => s.update(() => s.stepOnLockScreen = v),
+        'Show the task in notifications',
+        s.taskInNotifications,
+        (v) => s.update(() => s.taskInNotifications = v),
         'When off, reminders only say that a task is waiting.',
       ),
       SwitchSetting(
