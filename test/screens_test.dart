@@ -1574,6 +1574,10 @@ void main() {
       await t.tap(find.text('Remind me'));
       await t.pumpAndSettle();
       expect(calls.map((c) => c.method), contains('ask'));
+      expect(
+        t.getSemantics(find.text('Allow notifications')),
+        isSemantics(isButton: true),
+      );
       // The same row, so nothing moves.
       expect(t.getRect(find.text('Allow notifications')).top, row.top);
       await t.tap(find.text('Allow notifications'));

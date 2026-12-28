@@ -537,28 +537,32 @@ class _StrandWhenState extends State<StrandWhen> with WidgetsBindingObserver {
             ),
           ),
           MergeSemantics(
-            child: InkWell(
-              onTap: _blocked
-                  ? openReminderSettings
-                  : () => _setRemind(!reminding),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 52),
-                padding: const EdgeInsets.fromLTRB(28, 2, 24, 2),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        context.tr(
-                          _blocked ? 'Allow notifications' : 'Remind me',
+            child: Semantics(
+              // With a switch, the switch says what the row does.
+              button: _blocked ? true : null,
+              child: InkWell(
+                onTap: _blocked
+                    ? openReminderSettings
+                    : () => _setRemind(!reminding),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 52),
+                  padding: const EdgeInsets.fromLTRB(28, 2, 24, 2),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          context.tr(
+                            _blocked ? 'Allow notifications' : 'Remind me',
+                          ),
+                          style: label,
                         ),
-                        style: label,
                       ),
-                    ),
-                    if (_blocked)
-                      const StrandOpens(line: 17.5 * 1.3)
-                    else
-                      StrandSwitch(value: reminding, onChanged: _setRemind),
-                  ],
+                      if (_blocked)
+                        const StrandOpens(line: 17.5 * 1.3)
+                      else
+                        StrandSwitch(value: reminding, onChanged: _setRemind),
+                    ],
+                  ),
                 ),
               ),
             ),
