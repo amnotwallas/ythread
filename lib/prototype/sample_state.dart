@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -12,6 +13,10 @@ class SampleStep {
   String text;
   bool done;
 }
+
+/// A day without its hour, as it is saved.
+String _written(DateTime day) => day.toIso8601String().substring(0, 10);
+DateTime? _read(Object? day) => day == null ? null : DateTime.parse('$day');
 
 /// In the order they are offered. An idea is something nobody has decided on.
 enum Section { ideas, today, upcoming, someday }
@@ -44,8 +49,58 @@ class AgendaItem {
       'Do it for two minutes, then decide',
       'Do only the first half',
     ],
-  }) : seed = title,
+    String? id,
+    String? seed,
+  }) : id = id ?? '${DateTime.now().microsecondsSinceEpoch}-${_made++}',
+       seed = seed ?? title,
        steps = steps ?? [];
+
+  factory AgendaItem._fromJson(Map<String, Object?> json) {
+    final time = json['time'] as int?;
+    return AgendaItem(
+        json['title'] as String,
+        id: json['id'] as String,
+        seed: json['seed'] as String,
+        day: _read(json['day']),
+        time: time == null
+            ? null
+            : TimeOfDay(hour: time ~/ 60, minute: time % 60),
+        remind: json['remind'] as bool,
+        someday: json['someday'] as bool,
+        note: json['note'] as String,
+        turn: json['turn'] as int,
+        steps: [
+          for (final [text as String, done as bool]
+              in (json['steps'] as List).cast<List<Object?>>())
+            SampleStep(text, done: done),
+        ],
+        smaller: (json['smaller'] as List).cast<String>(),
+      )
+      ..finished = json['done'] as int?
+      ..finishedOn = _read(json['doneOn']);
+  }
+
+  Map<String, Object?> _toJson() => {
+    'id': id,
+    'seed': seed,
+    'title': title,
+    if (day case final day?) 'day': _written(day),
+    if (time case final time?) 'time': time.hour * 60 + time.minute,
+    'remind': remind,
+    'someday': someday,
+    'note': note,
+    'turn': turn,
+    'steps': [
+      for (final step in steps) [step.text, step.done],
+    ],
+    'smaller': smaller,
+    if (finished != null) 'done': finished,
+    if (finishedOn case final day?) 'doneOn': _written(day),
+  };
+
+  /// Stays the same for as long as it exists.
+  final String id;
+  static int _made = 0;
 
   String title;
 
@@ -69,8 +124,14 @@ class AgendaItem {
   int? finished;
   static int _finished = 0;
 
+  /// The day it was finished, after which it is no longer today's.
+  DateTime? finishedOn;
+
   bool get done => finished != null;
-  set done(bool done) => finished = done ? finished ?? _finished++ : null;
+  set done(bool done) {
+    finished = done ? finished ?? _finished++ : null;
+    finishedOn = done ? finishedOn ?? today : null;
+  }
 
   /// Deleted, but still in its row so that it can be brought back.
   bool removed = false;
@@ -80,11 +141,17 @@ class AgendaItem {
     final day => day.isAfter(today) ? Section.upcoming : Section.today,
   };
 
-  /// Has an hour, and it is today.
-  bool get timed => time != null && section == Section.today;
+  /// Has an hour, and it is today. What was left from before has no hurry.
+  bool get timed => time != null && day == today;
 
-  DateTime get at =>
-      day!.add(Duration(hours: time?.hour ?? 0, minutes: time?.minute ?? 0));
+  // Not by adding hours to midnight, which is off when the clocks change.
+  DateTime get at => DateTime(
+    day!.year,
+    day!.month,
+    day!.day,
+    time?.hour ?? 0,
+    time?.minute ?? 0,
+  );
 
   int get stepsDone => steps.where((s) => s.done).length;
 }
@@ -97,12 +164,21 @@ class Reminder {
   bool seen;
 }
 
-/// What the prototype holds, in memory only: closing the app empties it.
+/// Everything the app holds. [encode] is what is kept between launches.
 class SampleState extends ChangeNotifier {
-  SampleState({this.sample = sampleData}) {
+  /// [saved] is what an earlier [encode] returned. The sample data ignores it.
+  SampleState({this.sample = sampleData, String? saved}) {
     _afternoon = sample ? DateTime(2026, 12, 26, 16) : null;
+    if (!sample && saved != null) restored = _restore(saved);
+    _day = today;
   }
   final bool sample;
+
+  /// False when what was saved could not be read.
+  bool restored = true;
+
+  /// The day on screen.
+  late DateTime _day;
 
   late final List<AgendaItem> agenda = sample ? _samples() : [];
 
@@ -249,7 +325,7 @@ class SampleState extends ChangeNotifier {
   /// What was finished today, the last one first.
   List<AgendaItem> get behind => [
     for (final item in all(Section.today))
-      if (item.done) item,
+      if (item.done && item.finishedOn == today) item,
   ]..sort((a, b) => b.finished! - a.finished!);
 
   /// Decided on and not done, what comes first at the front.
@@ -444,6 +520,75 @@ class SampleState extends ChangeNotifier {
   /// Without a day it is an idea.
   void capture(AgendaItem item) =>
       update(() => agenda.add(item..turn = _turn++));
+
+  /// The clock moved on while nothing else changed.
+  void refresh() => update(() {
+    if (today == _day) return;
+    _day = today;
+    _settleDay();
+  });
+
+  /// What was finished on an earlier day is not what someone is on.
+  void _settleDay() {
+    if (current.done && current.finishedOn != today) {
+      current = AgendaItem('')..removed = true;
+      smallerStep = null;
+      undo = null;
+    }
+  }
+
+  String encode() => jsonEncode({
+    'version': 1,
+    'turn': _turn,
+    if (!current.removed) 'current': current.id,
+    'smallerStep': ?smallerStep,
+    if (_tutorial case final item?) 'tutorial': item.id,
+    'theme': themeMode.name,
+    'language': ?locale?.languageCode,
+    'stepInNotifications': stepOnLockScreen,
+    'stepOnWidget': stepOnWidget,
+    'tasks': [
+      for (final item in agenda)
+        if (!item.removed) item._toJson(),
+    ],
+  });
+
+  /// All of it, or nothing.
+  bool _restore(String saved) {
+    try {
+      final json = jsonDecode(saved) as Map<String, Object?>;
+      if (json['version'] != 1) return false;
+      final tasks = [
+        for (final task in json['tasks'] as List)
+          AgendaItem._fromJson(task as Map<String, Object?>),
+      ];
+      final turn = json['turn'] as int;
+      final theme = ThemeMode.values.byName(json['theme'] as String);
+      final language = json['language'] as String?;
+      final inNotifications = json['stepInNotifications'] as bool;
+      final onWidget = json['stepOnWidget'] as bool;
+      AgendaItem? find(Object? id) =>
+          tasks.where((item) => item.id == id).firstOrNull;
+      agenda.addAll(tasks);
+      _turn = turn;
+      themeMode = theme;
+      locale = language == null ? null : Locale(language);
+      stepOnLockScreen = inNotifications;
+      stepOnWidget = onWidget;
+      _tutorial = find(json['tutorial']);
+      current = find(json['current']) ?? current;
+      smallerStep = json['smallerStep'] as String?;
+      AgendaItem._finished = tasks.fold(
+        AgendaItem._finished,
+        (most, item) => math.max(most, (item.finished ?? -1) + 1),
+      );
+      _settleDay();
+      return true;
+    } on Object {
+      // Whatever is wrong with it, the app has to open.
+      return false;
+    }
+  }
 }
 
 class SampleScope extends InheritedNotifier<SampleState> {

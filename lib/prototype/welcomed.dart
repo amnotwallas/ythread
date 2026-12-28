@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 
-/// Whether the welcome was already seen. It is the only thing the prototype
-/// keeps: an empty file that stays on the device and out of its backups.
+/// Whether the welcome was already seen: an empty file that stays on the device
+/// and out of its backups.
 const welcomedChannel = MethodChannel('dev.wallas.ythread/welcomed');
 
 /// When in doubt the welcome shows again, which is better than not starting.

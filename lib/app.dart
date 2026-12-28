@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'directions/strand/strand.dart';
 import 'prototype/review_home.dart';
 import 'prototype/sample_state.dart';
+import 'prototype/saved.dart';
 import 'prototype/strings.dart';
 
 /// Every screen is addressable by name, such as `/today` or `/focus`. `/` opens
@@ -15,16 +18,30 @@ class PrototypeApp extends StatefulWidget {
     this.initialRoute,
     this.welcomed = false,
     this.sample = sampleData,
+    this.saved = nothingSaved,
   });
   final String? initialRoute;
   final bool welcomed, sample;
+
+  /// What an earlier launch kept.
+  final Saved saved;
 
   @override
   State<PrototypeApp> createState() => _PrototypeAppState();
 }
 
-class _PrototypeAppState extends State<PrototypeApp> {
-  late final state = SampleState(sample: widget.sample);
+class _PrototypeAppState extends State<PrototypeApp>
+    with WidgetsBindingObserver {
+  late final state = SampleState(
+    sample: widget.sample,
+    saved: widget.saved.text,
+  );
+
+  /// The sample data is never kept, and nothing is written over what could not
+  /// be read.
+  late bool _keeps = !widget.sample && widget.saved.writable;
+  late String? _kept = widget.saved.text;
+  bool _keeping = false;
   late (ThemeMode, Locale?) _shown;
 
   // Made once: a theme takes longer to make than a screen to draw.
@@ -41,16 +58,40 @@ class _PrototypeAppState extends State<PrototypeApp> {
     super.initState();
     _shown = (state.themeMode, state.locale);
     state.addListener(_changed);
+    WidgetsBinding.instance.addObserver(this);
+    if (!state.restored && _keeps) {
+      unawaited(setSavedAside().then((done) => _keeps = done));
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
+    if (lifecycle == AppLifecycleState.resumed) state.refresh();
+  }
+
+  /// Once for everything that changed together.
+  void _keep() {
+    if (!_keeps || _keeping) return;
+    _keeping = true;
+    scheduleMicrotask(() {
+      _keeping = false;
+      final now = state.encode();
+      if (now == _kept) return;
+      _kept = now;
+      unawaited(writeSaved(now));
+    });
   }
 
   /// Everything else is drawn again by whoever shows it, through [SampleScope].
   void _changed() {
+    _keep();
     final now = (state.themeMode, state.locale);
     if (now != _shown) setState(() => _shown = now);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     state.dispose();
     super.dispose();
   }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app.dart';
+import 'prototype/saved.dart';
 import 'prototype/welcomed.dart';
 
 Future<void> main() async {
@@ -16,5 +17,5 @@ Future<void> main() async {
       ),
     );
   });
-  runApp(PrototypeApp(welcomed: await wasWelcomed()));
+  runApp(PrototypeApp(welcomed: await wasWelcomed(), saved: await readSaved()));
 }

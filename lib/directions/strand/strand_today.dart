@@ -240,9 +240,7 @@ class _StrandTodayState extends State<StrandToday>
                           item,
                           key: ObjectKey(item),
                           lag: Arrive.detour,
-                          when: item.time == null
-                              ? null
-                              : context.hour(item.time!),
+                          when: item.timed ? context.hour(item.time!) : null,
                           before: i == 0 ? next : rest[i - 1],
                           after: rest.elementAtOrNull(i + 1),
                           last: i == rest.length - 1,

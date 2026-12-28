@@ -20,6 +20,7 @@ import 'package:ythread/directions/strand/strand_when.dart';
 import 'package:ythread/prototype/dates.dart';
 import 'package:ythread/prototype/review_home.dart';
 import 'package:ythread/prototype/sample_state.dart';
+import 'package:ythread/prototype/saved.dart';
 import 'package:ythread/prototype/strings.dart';
 import 'package:ythread/prototype/welcomed.dart';
 
@@ -1335,6 +1336,112 @@ void main() {
       await t.tap(find.text('Write something down'));
       await t.pumpAndSettle();
       expect(find.byType(TextField), findsOneWidget);
+    });
+  });
+
+  group('what is written', () {
+    String yesterday() =>
+        DateUtils.addDaysToDate(today, -1).toIso8601String().substring(0, 10);
+
+    test('comes back as it was', () {
+      final before = SampleState(sample: false);
+      final task = AgendaItem(
+        'Water the plants',
+        day: today,
+        time: const TimeOfDay(hour: 23, minute: 30),
+        note: 'Both of them',
+        steps: [SampleStep('Fill the can', done: true), SampleStep('Pour')],
+      );
+      before
+        ..capture(task)
+        ..capture(AgendaItem('Gone'))
+        ..capture(AgendaItem('An idea'))
+        ..themeMode = ThemeMode.dark
+        ..locale = const Locale('es')
+        ..begin(task);
+      before.remove(before.agenda[1]);
+      final after = SampleState(sample: false, saved: before.encode());
+      expect(after.restored, isTrue);
+      expect(after.encode(), before.encode());
+      expect(
+        [for (final item in after.agenda) item.title],
+        ['Water the plants', 'An idea'],
+      );
+      expect(after.current.id, task.id);
+      expect(after.current.seed, task.seed);
+      expect(after.nextStep, 'Pour');
+      // Nothing starts by itself.
+      expect(after.running, isFalse);
+    });
+
+    test('leaves yesterday behind', () {
+      final before = SampleState(sample: false);
+      final other = AgendaItem('Water', day: today);
+      final task = AgendaItem('Call', day: today);
+      before
+        ..capture(other)
+        ..capture(task)
+        ..setDone(other, true)
+        ..begin(task)
+        ..completeStep();
+      expect(before.behind, [other]);
+      expect(before.finished, isTrue);
+      final saved = before.encode().replaceAll(
+        RegExp(r'"doneOn":"[^"]+"'),
+        '"doneOn":"${yesterday()}"',
+      );
+      final after = SampleState(sample: false, saved: saved);
+      expect(after.behind, isEmpty);
+      expect(after.finished, isFalse);
+      expect([for (final item in after.agenda) item.done], [true, true]);
+    });
+
+    testWidgets('is kept after a change', (t) async {
+      final written = <String>[];
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(savedChannel, (
+        call,
+      ) async {
+        if (call.method == 'write') written.add(call.arguments as String);
+        return null;
+      });
+      addTearDown(
+        () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          savedChannel,
+          null,
+        ),
+      );
+      await _open(t, '/today', sample: false);
+      _state(t).capture(AgendaItem('Buy bread'));
+      await t.pump();
+      expect(written.single, contains('Buy bread'));
+    });
+
+    testWidgets('that cannot be read is set aside, not written over', (
+      t,
+    ) async {
+      final calls = <String>[];
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(savedChannel, (
+        call,
+      ) async {
+        calls.add(call.method);
+        return null;
+      });
+      addTearDown(
+        () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          savedChannel,
+          null,
+        ),
+      );
+      await t.pumpWidget(
+        const PrototypeApp(
+          initialRoute: '/today',
+          sample: false,
+          saved: (text: '{"version":1,', writable: true),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(calls, ['setAside']);
+      expect(_state(t).agenda, isEmpty);
     });
   });
 
